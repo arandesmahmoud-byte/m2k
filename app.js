@@ -2,13 +2,16 @@
   'use strict';
 
   var PRODUCTS = window.M2K_PRODUCTS || {};
-  var STORAGE_KEY = 'm2k_cart_v1';
+  var CART_KEY = 'm2k_cart_v1';
+  var CUST_KEY = 'm2k_customer_v1';
+  var WA_PHONE = '201202431926';
 
   /* ---------------- product gallery ---------------- */
   var photo = document.querySelector('.product-photo');
   var colourLabel = document.querySelector('.option-value');
   var thumbs = Array.prototype.slice.call(document.querySelectorAll('.thumb'));
   var swatches = Array.prototype.slice.call(document.querySelectorAll('.swatch'));
+  var selectedColour = null;
 
   function activate(list, el) {
     list.forEach(function (x) { x.classList.toggle('is-active', x === el); });
@@ -20,23 +23,27 @@
     if (alt) photo.alt = alt;
   }
 
+  function pickColour(colour, swatch) {
+    selectedColour = colour;
+    if (colourLabel) colourLabel.textContent = colour;
+    if (swatch) activate(swatches, swatch);
+    var box = document.querySelector('[data-option="colour"]');
+    if (box) box.classList.remove('is-invalid');
+  }
+
   thumbs.forEach(function (t) {
     t.addEventListener('click', function () {
       activate(thumbs, t);
       showPhoto(t.dataset.photo, t.dataset.alt);
       var colour = t.dataset.colour;
       var sw = swatches.filter(function (s) { return s.dataset.colour === colour; })[0];
-      if (sw) {
-        activate(swatches, sw);
-        if (colourLabel) colourLabel.textContent = colour;
-      }
+      pickColour(colour, sw);
     });
   });
 
   swatches.forEach(function (s) {
     s.addEventListener('click', function () {
-      activate(swatches, s);
-      if (colourLabel) colourLabel.textContent = s.dataset.colour;
+      pickColour(s.dataset.colour, s);
       var first = (s.dataset.photos || '').split('|')[0];
       showPhoto(first, s.dataset.alt);
       var th = thumbs.filter(function (t) { return t.dataset.photo === first; })[0];
@@ -44,35 +51,38 @@
     });
   });
 
-  /* ---------------- cart storage ---------------- */
-  function readCart() {
+  /* ---------------- storage ---------------- */
+  function readJSON(key, fallback) {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      var list = raw ? JSON.parse(raw) : [];
-      return Array.isArray(list) ? list : [];
-    } catch (e) {
-      return [];
-    }
+      var raw = localStorage.getItem(key);
+      var val = raw ? JSON.parse(raw) : fallback;
+      return val === null || val === undefined ? fallback : val;
+    } catch (e) { return fallback; }
   }
 
-  function writeCart() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cart)); } catch (e) {}
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
 
-  var cart = readCart();
+  var cart = readJSON(CART_KEY, []);
+  if (!Array.isArray(cart)) cart = [];
+  var customer = readJSON(CUST_KEY, {});
 
   /* ---------------- elements ---------------- */
   var drawer = document.getElementById('cart');
   var overlay = document.getElementById('cart-overlay');
-  var cartBody = document.getElementById('cart-body');
-  var cartFoot = document.getElementById('cart-foot');
-  var totalEl = document.getElementById('cart-total');
-  var confirmEl = document.getElementById('cart-confirm');
+  var body = document.getElementById('cart-body');
+  var foot = document.getElementById('cart-foot');
+  var stepsBar = document.getElementById('cart-steps');
   var countEl = document.getElementById('cart-count');
   var openBtn = document.getElementById('cart-open');
   var closeBtn = document.getElementById('cart-close');
   var toastEl = document.getElementById('toast');
   var toastTimer = null;
+
+  var STEP = { CART: 'cart', DETAILS: 'details', CONFIRM: 'confirm', DONE: 'done' };
+  var step = STEP.CART;
+  var errors = {};
 
   function toast(msg) {
     if (!toastEl) return;
@@ -83,6 +93,12 @@
   }
 
   function money(n) { return n + ' جنيه'; }
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
 
   function cartCount() {
     return cart.reduce(function (sum, it) { return sum + it.qty; }, 0);
@@ -98,15 +114,15 @@
     return total;
   }
 
-  function keyOf(item) { return item.id + '|' + item.colour + '|' + item.size; }
+  function keyOf(it) { return it.id + '|' + it.colour + '|' + it.size; }
 
   function addItem(id, colour, size) {
     var key = id + '|' + colour + '|' + size;
     var found = cart.filter(function (it) { return keyOf(it) === key; })[0];
     if (found) found.qty += 1;
     else cart.push({ id: id, colour: colour, size: size, qty: 1 });
-    writeCart();
-    renderCart();
+    writeJSON(CART_KEY, cart);
+    render();
   }
 
   function setQty(key, delta) {
@@ -116,66 +132,88 @@
         if (it.qty < 1) it.qty = 1;
       }
     });
-    writeCart();
-    renderCart();
+    writeJSON(CART_KEY, cart);
+    render();
   }
 
   function removeItem(key) {
     cart = cart.filter(function (it) { return keyOf(it) !== key; });
-    writeCart();
-    renderCart();
+    writeJSON(CART_KEY, cart);
+    if (!cart.length) step = STEP.CART;
+    render();
+  }
+
+  /* ---------------- validation ---------------- */
+  function cleanPhone(v) { return String(v || '').replace(/[\s\-()]/g, ''); }
+
+  function validateCustomer(data) {
+    var e = {};
+    if (!data.name || data.name.trim().length < 3) e.name = 'اكتب الاسم بالكامل.';
+    if (!/^01[0125][0-9]{8}$/.test(cleanPhone(data.phone))) e.phone = 'اكتب رقم موبايل مصري صح: 11 رقم بيبدأ بـ 01.';
+    if (!data.city || data.city.trim().length < 2) e.city = 'اكتب المحافظة أو المدينة.';
+    if (!data.address || data.address.trim().length < 10) e.address = 'اكتب العنوان بالتفصيل: الشارع ورقم العمارة.';
+    return e;
   }
 
   /* ---------------- order message ---------------- */
-  function buildMessage() {
-    var lines = ['السلام عليكم، عايز أطلب من M2K:'];
-    cart.forEach(function (it) {
+  function orderLines() {
+    return cart.map(function (it) {
       var p = PRODUCTS[it.id] || {};
       var parts = [p.name || it.id];
       if (it.colour) parts.push(it.colour);
       if (it.size) parts.push('مقاس ' + it.size);
       parts.push('عدد ' + it.qty);
       if (typeof p.price === 'number') parts.push(money(p.price * it.qty));
-      lines.push('• ' + parts.join(' — '));
+      return '• ' + parts.join(' — ');
     });
+  }
+
+  function buildMessage() {
+    var lines = ['السلام عليكم، عايز أطلب من M2K:'].concat(orderLines());
     var total = cartTotal();
-    if (total === null) lines.push('الإجمالي بيتحدد على واتساب.');
-    else lines.push('الإجمالي: ' + money(total));
+    lines.push(total === null ? 'الإجمالي بيتحدد على واتساب.' : 'الإجمالي: ' + money(total));
+    lines.push('الاسم: ' + (customer.name || '').trim());
+    lines.push('الموبايل: ' + cleanPhone(customer.phone));
+    lines.push('المحافظة/المدينة: ' + (customer.city || '').trim());
+    lines.push('العنوان: ' + (customer.address || '').trim());
+    if (customer.notes && customer.notes.trim()) lines.push('ملاحظات: ' + customer.notes.trim());
     lines.push('الدفع والتوصيل بيتأكدوا على واتساب.');
     return lines.join('\n');
   }
 
   /* ---------------- render ---------------- */
-  function renderCart() {
-    if (!cartBody) return;
-    var n = cartCount();
+  function renderStepsBar() {
+    if (!stepsBar) return;
+    var n = step === STEP.CART ? 1 : (step === STEP.DETAILS ? 2 : 3);
+    if (step === STEP.DONE) n = 3;
+    Array.prototype.slice.call(stepsBar.children).forEach(function (li) {
+      var i = Number(li.getAttribute('data-step'));
+      li.classList.toggle('is-active', i === n);
+      li.classList.toggle('is-done', i < n || step === STEP.DONE);
+    });
+    stepsBar.hidden = step === STEP.DONE;
+  }
 
-    if (countEl) {
-      countEl.textContent = String(n);
-      if (n > 0) countEl.removeAttribute('hidden');
-      else countEl.setAttribute('hidden', '');
-    }
-
+  function renderCartStep() {
     if (!cart.length) {
-      cartBody.innerHTML =
+      body.innerHTML =
         '<div class="cart-empty">' +
           '<p>السلة فاضية.</p>' +
           '<p class="cart-empty-sub">اختار من الأقسام اللي تحت وابدأ طلبك.</p>' +
           '<button type="button" class="btn btn-red" data-cart-close>اتفرج على الأقسام</button>' +
         '</div>';
-      if (cartFoot) cartFoot.hidden = true;
+      foot.hidden = true;
       return;
     }
-
     var html = '';
     cart.forEach(function (it) {
       var p = PRODUCTS[it.id] || {};
       var key = keyOf(it);
       var meta = [it.colour, it.size ? ('مقاس ' + it.size) : ''].filter(Boolean).join(' · ');
-      html += '<div class="cart-item" data-key="' + key + '">' +
+      html += '<div class="cart-item" data-key="' + esc(key) + '">' +
         '<div class="ci-main">' +
-          '<p class="ci-name">' + (p.name || it.id) + '</p>' +
-          '<p class="ci-meta">' + meta + '</p>' +
+          '<p class="ci-name">' + esc(p.name || it.id) + '</p>' +
+          '<p class="ci-meta">' + esc(meta) + '</p>' +
           '<p class="ci-price">' + (typeof p.price === 'number' ? money(p.price * it.qty) : 'السعر على واتساب') + '</p>' +
         '</div>' +
         '<div class="ci-controls">' +
@@ -186,12 +224,163 @@
         '</div>' +
       '</div>';
     });
-    cartBody.innerHTML = html;
+    body.innerHTML = html;
 
     var total = cartTotal();
-    if (totalEl) totalEl.textContent = total === null ? 'بيتحدد على واتساب' : money(total);
-    if (confirmEl) confirmEl.href = 'https://wa.me/201202431926?text=' + encodeURIComponent(buildMessage());
-    if (cartFoot) cartFoot.hidden = false;
+    foot.hidden = false;
+    foot.innerHTML =
+      '<p class="cart-total"><span>الإجمالي</span> <span>' + (total === null ? 'بيتحدد على واتساب' : money(total)) + '</span></p>' +
+      '<p class="cart-note">الدفع والتوصيل بيتأكدوا بعد ما تبعت الطلب.</p>' +
+      '<button type="button" class="btn btn-red btn-block" id="to-details">كمّل الطلب</button>';
+  }
+
+  function field(name, label, type, value, error, placeholder, extra) {
+    return '<div class="field' + (error ? ' is-invalid' : '') + '">' +
+      '<label for="f-' + name + '">' + label + '</label>' +
+      '<input id="f-' + name + '" name="' + name + '" type="' + type + '" value="' + esc(value) + '"' +
+        ' placeholder="' + esc(placeholder || '') + '" ' + (extra || '') + '>' +
+      (error ? '<p class="field-error">' + esc(error) + '</p>' : '') +
+    '</div>';
+  }
+
+  function fieldArea(name, label, value, error, placeholder) {
+    return '<div class="field' + (error ? ' is-invalid' : '') + '">' +
+      '<label for="f-' + name + '">' + label + '</label>' +
+      '<textarea id="f-' + name + '" name="' + name + '" rows="2" placeholder="' + esc(placeholder || '') + '">' + esc(value) + '</textarea>' +
+      (error ? '<p class="field-error">' + esc(error) + '</p>' : '') +
+    '</div>';
+  }
+
+  function renderDetailsStep() {
+    body.innerHTML =
+      '<form id="details-form" class="form" novalidate>' +
+        '<p class="form-intro">بيانات التوصيل</p>' +
+        field('name', 'الاسم بالكامل', 'text', customer.name, errors.name, 'مثال: أحمد محمد', 'autocomplete="name"') +
+        field('phone', 'رقم الموبايل', 'tel', customer.phone, errors.phone, '01xxxxxxxxx', 'inputmode="numeric" autocomplete="tel"') +
+        field('city', 'المحافظة / المدينة', 'text', customer.city, errors.city, 'مثال: القاهرة - مدينة نصر', 'autocomplete="address-level2"') +
+        fieldArea('address', 'العنوان بالتفصيل', customer.address, errors.address, 'الشارع، رقم العمارة، الدور، علامة مميزة') +
+        fieldArea('notes', 'ملاحظات (اختياري)', customer.notes, null, 'أي حاجة تحب تقولها عن الطلب') +
+        '<p class="form-note">بياناتك بتستخدم بس لتوصيل الطلب.</p>' +
+      '</form>';
+    foot.hidden = false;
+    foot.innerHTML =
+      '<button type="button" class="btn btn-ghost-dark btn-block" id="back-to-cart">رجوع للسلة</button>' +
+      '<button type="button" class="btn btn-red btn-block" id="to-confirm">كمّل للتأكيد</button>';
+  }
+
+  function renderConfirmStep() {
+    var rows = cart.map(function (it) {
+      var p = PRODUCTS[it.id] || {};
+      var meta = [it.colour, it.size ? ('مقاس ' + it.size) : '', 'عدد ' + it.qty].filter(Boolean).join(' · ');
+      return '<div class="sum-row">' +
+        '<div><p class="sum-name">' + esc(p.name || it.id) + '</p><p class="sum-meta">' + esc(meta) + '</p></div>' +
+        '<p class="sum-price">' + (typeof p.price === 'number' ? money(p.price * it.qty) : '—') + '</p>' +
+      '</div>';
+    }).join('');
+    var total = cartTotal();
+    body.innerHTML =
+      '<div class="sum-block">' + rows +
+        '<div class="sum-row sum-total"><span>الإجمالي</span><span>' + (total === null ? 'بيتحدد على واتساب' : money(total)) + '</span></div>' +
+      '</div>' +
+      '<div class="sum-block">' +
+        '<p class="sum-title">التوصيل</p>' +
+        '<p class="sum-line">' + esc((customer.name || '').trim()) + '</p>' +
+        '<p class="sum-line"><bdi>' + esc(cleanPhone(customer.phone)) + '</bdi></p>' +
+        '<p class="sum-line">' + esc((customer.city || '').trim()) + '</p>' +
+        '<p class="sum-line">' + esc((customer.address || '').trim()) + '</p>' +
+        (customer.notes && customer.notes.trim() ? '<p class="sum-line sum-note">ملاحظات: ' + esc(customer.notes.trim()) + '</p>' : '') +
+        '<button type="button" class="link-btn" id="edit-details">تعديل البيانات</button>' +
+      '</div>' +
+      '<p class="cart-note">الدفع والتوصيل بيتأكدوا بعد ما تبعت الطلب.</p>';
+    foot.hidden = false;
+    foot.innerHTML =
+      '<a class="btn btn-red btn-block" id="cart-confirm" href="https://wa.me/' + WA_PHONE + '?text=' +
+        encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">تأكيد الطلب على واتساب</a>' +
+      '<button type="button" class="btn btn-ghost-dark btn-block" id="back-to-details">رجوع</button>';
+  }
+
+  function renderDoneStep() {
+    body.innerHTML =
+      '<div class="done">' +
+        '<div class="done-mark">✓</div>' +
+        '<p class="done-title">طلبك جاهز</p>' +
+        '<p class="done-text">فتحنا واتساب برسالة فيها الطلب كله وبيانات التوصيل. ابعت الرسالة من عندك وهنأكد الطلب معاك على نفس الرقم.</p>' +
+        '<p class="done-text done-hint">لو واتساب مفتحش، اضغط الزرار اللي تحت.</p>' +
+      '</div>';
+    foot.hidden = false;
+    foot.innerHTML =
+      '<a class="btn btn-red btn-block" href="https://wa.me/' + WA_PHONE + '?text=' +
+        encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">افتح واتساب تاني</a>' +
+      '<button type="button" class="btn btn-ghost-dark btn-block" id="done-close">اقفل</button>';
+  }
+
+  function render() {
+    renderStepsBar();
+    if (countEl) {
+      var n = cartCount();
+      countEl.textContent = String(n);
+      if (n > 0) countEl.removeAttribute('hidden');
+      else countEl.setAttribute('hidden', '');
+    }
+    if (!cart.length && step !== STEP.DONE) step = STEP.CART;
+    if (step === STEP.CART) renderCartStep();
+    else if (step === STEP.DETAILS) renderDetailsStep();
+    else if (step === STEP.CONFIRM) renderConfirmStep();
+    else renderDoneStep();
+  }
+
+  /* ---------------- interactions ---------------- */
+  function readForm() {
+    var get = function (n) {
+      var el = document.getElementById('f-' + n);
+      return el ? el.value : '';
+    };
+    customer = {
+      name: get('name'),
+      phone: get('phone'),
+      city: get('city'),
+      address: get('address'),
+      notes: get('notes')
+    };
+    writeJSON(CUST_KEY, customer);
+    return customer;
+  }
+
+  if (body) {
+    body.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-act], [data-cart-close], #to-details, #back-to-cart, #to-confirm, #edit-details, #back-to-details, #done-close, #cart-confirm');
+      if (!btn) return;
+
+      if (btn.id === 'cart-confirm') {
+        setTimeout(function () { step = STEP.DONE; render(); }, 500);
+        return;
+      }
+      if (btn.hasAttribute('data-cart-close')) {
+        closeCart();
+        var target = document.getElementById('categories');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (btn.id === 'to-details') { step = STEP.DETAILS; render(); body.scrollTop = 0; return; }
+      if (btn.id === 'back-to-cart') { readForm(); step = STEP.CART; render(); body.scrollTop = 0; return; }
+      if (btn.id === 'to-confirm') {
+        readForm();
+        errors = validateCustomer(customer);
+        if (Object.keys(errors).length) { render(); body.scrollTop = 0; return; }
+        step = STEP.CONFIRM; render(); body.scrollTop = 0; return;
+      }
+      if (btn.id === 'edit-details') { step = STEP.DETAILS; render(); body.scrollTop = 0; return; }
+      if (btn.id === 'back-to-details') { step = STEP.DETAILS; render(); body.scrollTop = 0; return; }
+      if (btn.id === 'done-close') { closeCart(); return; }
+
+      var row = btn.closest('.cart-item');
+      if (!row) return;
+      var key = row.getAttribute('data-key');
+      var act = btn.getAttribute('data-act');
+      if (act === 'plus') setQty(key, 1);
+      else if (act === 'minus') setQty(key, -1);
+      else if (act === 'remove') removeItem(key);
+    });
   }
 
   /* ---------------- drawer ---------------- */
@@ -222,26 +411,6 @@
     if (e.key === 'Escape' && drawer && drawer.classList.contains('is-open')) closeCart();
   });
 
-  if (cartBody) {
-    cartBody.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-act], [data-cart-close]');
-      if (!btn) return;
-      if (btn.hasAttribute('data-cart-close')) {
-        closeCart();
-        var target = document.getElementById('categories');
-        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-      var row = btn.closest('.cart-item');
-      if (!row) return;
-      var key = row.getAttribute('data-key');
-      var act = btn.getAttribute('data-act');
-      if (act === 'plus') setQty(key, 1);
-      else if (act === 'minus') setQty(key, -1);
-      else if (act === 'remove') removeItem(key);
-    });
-  }
-
   /* ---------------- add to cart ---------------- */
   Array.prototype.slice.call(document.querySelectorAll('[data-add]')).forEach(function (btn) {
     var id = btn.getAttribute('data-add');
@@ -250,7 +419,8 @@
 
     var card = btn.closest('.product') || document;
     var sizeWrap = card.querySelector('[data-sizes-for="' + id + '"]');
-    var optionBox = sizeWrap ? sizeWrap.closest('.option') : null;
+    var sizeBox = sizeWrap ? sizeWrap.closest('.option') : null;
+    var colourBox = card.querySelector('[data-option="colour"]');
     var hint = card.querySelector('[data-hint="' + id + '"]');
     var chosen = { size: null };
 
@@ -268,8 +438,8 @@
           Array.prototype.slice.call(sizeWrap.children).forEach(function (c) {
             c.classList.toggle('is-active', c === b);
           });
-          if (optionBox) optionBox.classList.remove('is-invalid');
-          if (hint) hint.classList.remove('is-visible');
+          if (sizeBox) sizeBox.classList.remove('is-invalid');
+          if (hint && selectedColour) hint.classList.remove('is-visible');
         });
         sizeWrap.appendChild(b);
       });
@@ -277,19 +447,21 @@
 
     btn.addEventListener('click', function () {
       var needsSize = product.sizes && product.sizes.length;
-      if (needsSize && !chosen.size) {
-        if (optionBox) optionBox.classList.add('is-invalid');
+      var missing = false;
+      if (!selectedColour) { if (colourBox) colourBox.classList.add('is-invalid'); missing = true; }
+      if (needsSize && !chosen.size) { if (sizeBox) sizeBox.classList.add('is-invalid'); missing = true; }
+      if (missing) {
         if (hint) hint.classList.add('is-visible');
-        if (sizeWrap) sizeWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (!selectedColour && colourBox) colourBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else if (sizeWrap) sizeWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
-      var colour = colourLabel ? colourLabel.textContent.trim() : '';
-      if (!colour && product.colours && product.colours.length) colour = product.colours[0];
-      addItem(id, colour, chosen.size || '');
+      addItem(id, selectedColour, chosen.size || '');
       toast('اتضاف للسلة');
+      step = STEP.CART;
       openCart();
     });
   });
 
-  renderCart();
+  render();
 })();

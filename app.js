@@ -263,6 +263,8 @@
         b.setAttribute('data-size', size);
         b.addEventListener('click', function () {
           chosen.size = size;
+          var sizeLabel = card.querySelector('.size-value');
+          if (sizeLabel) sizeLabel.textContent = size;
           Array.prototype.slice.call(sizeWrap.children).forEach(function (c) {
             c.classList.toggle('is-active', c === b);
           });

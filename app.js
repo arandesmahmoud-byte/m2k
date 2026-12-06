@@ -469,6 +469,19 @@
 
   function closeCart() {
     if (!drawer) return;
+    // بعد ما الطلب يتبعت، نقفل السلة ونرجع للخطوة الأولى بسلة فاضية
+    if (step === STEP.DONE) {
+      if (doneMode === 'sent') {
+        cart = [];
+        writeJSON(CART_KEY, cart);
+      }
+      doneMode = 'fallback';
+      step = STEP.CART;
+      render();
+    } else if (step !== STEP.CART) {
+      step = STEP.CART;
+      render();
+    }
     drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
     if (overlay) {

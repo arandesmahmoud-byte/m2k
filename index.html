@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -102,15 +102,15 @@
         <p class="price"><span class="now">400 جنيه</span><s class="was">800 جنيه</s></p>
         <p class="brandline">M2K</p>
 
-        <div class="option">
-          <p class="option-label">اللون: <span class="option-value">فستقي</span></p>
+        <div class="option" data-option="colour">
+          <p class="option-label">اللون: <span class="option-value">اختار اللون</span></p>
           <div class="swatches" role="group" aria-label="اللون">
-            <button type="button" class="swatch is-active" data-colour="فستقي" data-photos="jeans-pistachio-2.jpg|jeans-pistachio-1.jpg" data-alt="بنطالون جينس وايد ليج فستقي" style="--swatch:#9aa88f" aria-label="فستقي"></button>
+            <button type="button" class="swatch" data-colour="فستقي" data-photos="jeans-pistachio-2.jpg|jeans-pistachio-1.jpg" data-alt="بنطالون جينس وايد ليج فستقي" style="--swatch:#9aa88f" aria-label="فستقي"></button>
             <button type="button" class="swatch" data-colour="دنيم أزرق" data-photos="jeans-blue.jpg" data-alt="بنطالون جينس وايد ليج دنيم أزرق" style="--swatch:#5c6b85" aria-label="دنيم أزرق"></button>
           </div>
         </div>
 
-        <div class="option">
+        <div class="option" data-option="size">
           <p class="option-label">المقاس: <span class="option-value size-value">اختار مقاسك</span></p>
           <div class="sizes" data-sizes-for="jeans" role="group" aria-label="المقاس"></div>
         </div>
@@ -124,7 +124,7 @@
 
         <div class="buy-row">
           <button class="btn btn-red btn-block" type="button" data-add="jeans">أضف للسلة</button>
-          <p class="add-hint" data-hint="jeans">اختار المقاس الأول.</p>
+          <p class="add-hint" data-hint="jeans">اختار اللون والمقاس الأول.</p>
         </div>
         <a class="link-wa" href="https://wa.me/201202431926?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%A8%D9%86%D8%B7%D8%A7%D9%84%D9%88%D9%86%20%D8%AC%D9%8A%D9%86%D8%B3%20%D9%85%D9%86%20M2K">أو اسأل عن الجينس على واتساب ←</a>
       </div>
@@ -249,16 +249,17 @@
     <h2>السلة</h2>
     <button class="cart-close" id="cart-close" type="button" aria-label="اقفل السلة">✕</button>
   </div>
+  <ol class="steps-bar" id="cart-steps">
+    <li data-step="1" class="is-active">السلة</li>
+    <li data-step="2">البيانات</li>
+    <li data-step="3">التأكيد</li>
+  </ol>
   <div class="cart-body" id="cart-body"></div>
-  <div class="cart-foot" id="cart-foot" hidden>
-    <p class="cart-total"><span>الإجمالي</span> <span id="cart-total">0 جنيه</span></p>
-    <p class="cart-note">الدفع والتوصيل بيتأكدوا على واتساب.</p>
-    <a class="btn btn-red btn-block" id="cart-confirm" href="#" target="_blank" rel="noopener">أكّد الطلب على واتساب</a>
-  </div>
+  <div class="cart-foot" id="cart-foot" hidden></div>
 </aside>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="products.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="products.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

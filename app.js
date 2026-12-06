@@ -5,6 +5,11 @@
   var CART_KEY = 'm2k_cart_v1';
   var CUST_KEY = 'm2k_customer_v1';
   var WA_PHONE = '201202431926';
+  var PAGE_T = Date.now();
+
+  function orderEndpoint() {
+    return String(window.M2K_ORDER_ENDPOINT || '').trim();
+  }
 
   /* ---------------- product gallery ---------------- */
   var photo = document.querySelector('.product-photo');
@@ -83,6 +88,7 @@
   var STEP = { CART: 'cart', DETAILS: 'details', CONFIRM: 'confirm', DONE: 'done' };
   var step = STEP.CART;
   var errors = {};
+  var doneMode = 'fallback';
 
   function toast(msg) {
     if (!toastEl) return;
@@ -254,6 +260,7 @@
   function renderDetailsStep() {
     body.innerHTML =
       '<form id="details-form" class="form" novalidate>' +
+        '<input type="text" id="f-hp" name="hp" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<p class="form-intro">بيانات التوصيل</p>' +
         field('name', 'الاسم بالكامل', 'text', customer.name, errors.name, 'مثال: أحمد محمد', 'autocomplete="name"') +
         field('phone', 'رقم الموبايل', 'tel', customer.phone, errors.phone, '01xxxxxxxxx', 'inputmode="numeric" autocomplete="tel"') +
@@ -295,23 +302,74 @@
     foot.hidden = false;
     foot.innerHTML =
       '<a class="btn btn-red btn-block" id="cart-confirm" href="https://wa.me/' + WA_PHONE + '?text=' +
-        encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">تأكيد الطلب على واتساب</a>' +
+        encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">' +
+        (orderEndpoint() ? 'تأكيد الطلب' : 'تأكيد الطلب على واتساب') + '</a>' +
       '<button type="button" class="btn btn-ghost-dark btn-block" id="back-to-details">رجوع</button>';
   }
 
   function renderDoneStep() {
+    var waHref = 'https://wa.me/' + WA_PHONE + '?text=' + encodeURIComponent(buildMessage());
+    var title, text, hint, actions;
+
+    if (doneMode === 'sent') {
+      title = 'طلبك وصل';
+      text = 'استلمنا طلبك وهنتواصل معاك على نفس الرقم لتأكيد التوصيل والدفع.';
+      hint = '';
+      actions = '<button type="button" class="btn btn-red btn-block" id="done-close">تم</button>';
+    } else if (doneMode === 'error') {
+      title = 'الطلب مابعتش';
+      text = 'حصلت مشكلة في الإرسال. ابعت الطلب على واتساب من الزرار اللي تحت وهنأكده معاك.';
+      hint = '';
+      actions = '<a class="btn btn-red btn-block" href="' + waHref + '" target="_blank" rel="noopener">ابعت الطلب على واتساب</a>' +
+        '<button type="button" class="btn btn-ghost-dark btn-block" id="done-close">اقفل</button>';
+    } else {
+      title = 'طلبك جاهز';
+      text = 'فتحنا واتساب برسالة فيها الطلب كله وبيانات التوصيل. ابعت الرسالة من عندك وهنأكد الطلب معاك على نفس الرقم.';
+      hint = 'لو واتساب مفتحش، اضغط الزرار اللي تحت.';
+      actions = '<a class="btn btn-red btn-block" href="' + waHref + '" target="_blank" rel="noopener">افتح واتساب تاني</a>' +
+        '<button type="button" class="btn btn-ghost-dark btn-block" id="done-close">اقفل</button>';
+    }
+
     body.innerHTML =
       '<div class="done">' +
         '<div class="done-mark">✓</div>' +
-        '<p class="done-title">طلبك جاهز</p>' +
-        '<p class="done-text">فتحنا واتساب برسالة فيها الطلب كله وبيانات التوصيل. ابعت الرسالة من عندك وهنأكد الطلب معاك على نفس الرقم.</p>' +
-        '<p class="done-text done-hint">لو واتساب مفتحش، اضغط الزرار اللي تحت.</p>' +
+        '<p class="done-title">' + title + '</p>' +
+        '<p class="done-text">' + text + '</p>' +
+        (hint ? '<p class="done-text done-hint">' + hint + '</p>' : '') +
       '</div>';
     foot.hidden = false;
-    foot.innerHTML =
-      '<a class="btn btn-red btn-block" href="https://wa.me/' + WA_PHONE + '?text=' +
-        encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">افتح واتساب تاني</a>' +
-      '<button type="button" class="btn btn-ghost-dark btn-block" id="done-close">اقفل</button>';
+    foot.innerHTML = actions;
+  }
+
+  function submitOrder(endpoint) {
+    var payload = {
+      t: PAGE_T,
+      hp: (document.getElementById('f-hp') || {}).value || '',
+      name: (customer.name || '').trim(),
+      phone: cleanPhone(customer.phone),
+      city: (customer.city || '').trim(),
+      address: (customer.address || '').trim(),
+      notes: (customer.notes || '').trim(),
+      total: cartTotal(),
+      items: cart.map(function (it) {
+        var p = PRODUCTS[it.id] || {};
+        return {
+          name: p.name || it.id,
+          colour: it.colour,
+          size: it.size,
+          qty: it.qty,
+          price: typeof p.price === 'number' ? p.price : null,
+          image: p.image ? new URL(p.image, location.href).href : ''
+        };
+      })
+    };
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); })
+      .then(function (res) { return !!(res && res.ok === true); })
+      .catch(function () { return false; });
   }
 
   function render() {
@@ -352,7 +410,23 @@
       if (!btn) return;
 
       if (btn.id === 'cart-confirm') {
-        setTimeout(function () { step = STEP.DONE; render(); }, 500);
+        var endpoint = orderEndpoint();
+        if (!endpoint) {
+          doneMode = 'fallback';
+          setTimeout(function () { step = STEP.DONE; render(); }, 500);
+          return;
+        }
+        e.preventDefault();
+        var label = btn.textContent;
+        btn.textContent = 'بنبعت الطلب...';
+        btn.style.opacity = '.7';
+        submitOrder(endpoint).then(function (ok) {
+          btn.textContent = label;
+          btn.style.opacity = '';
+          doneMode = ok ? 'sent' : 'error';
+          step = STEP.DONE;
+          render();
+        });
         return;
       }
       if (btn.hasAttribute('data-cart-close')) {

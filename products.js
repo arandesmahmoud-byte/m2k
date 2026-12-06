@@ -12,6 +12,7 @@ window.M2K_PRODUCTS = {
     oldPrice: 800,
     colours: ['فستقي', 'دنيم أزرق'],
     sizes: ['31', '32', '33', '34', '35', '36'],
-    style: 'وايد ليج'
+    style: 'وايد ليج',
+    image: 'jeans-pistachio-2.jpg'
   }
 };

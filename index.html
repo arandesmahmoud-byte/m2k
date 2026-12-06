@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -30,6 +30,10 @@
       <a href="#contact">كلّمنا</a>
     </nav>
     <a class="btn btn-red btn-sm header-cta" href="https://wa.me/201202431926?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%A7%D9%84%D8%AA%D8%B4%D9%83%D9%8A%D9%84%D8%A9%20%D9%85%D9%86%20M2K">اطلب على واتساب</a>
+    <button class="cart-btn" id="cart-open" type="button" aria-label="السلة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+      <span class="cart-count" id="cart-count" hidden>0</span>
+    </button>
   </div>
 </header>
 
@@ -106,6 +110,11 @@
           </div>
         </div>
 
+        <div class="option">
+          <p class="option-label">المقاس: <span class="option-value size-value">اختار مقاسك</span></p>
+          <div class="sizes" data-sizes-for="jeans" role="group" aria-label="المقاس"></div>
+        </div>
+
         <dl class="details">
           <div><dt>المقاسات</dt><dd>من 31 لـ 36</dd></div>
           <div><dt>القصة</dt><dd>وايد ليج</dd></div>
@@ -113,7 +122,11 @@
           <div><dt>الدفع</dt><dd>يوجد تحويل فودافون كاش · إنستاباي · كاش عند الاستلام</dd></div>
         </dl>
 
-        <a class="btn btn-red btn-block" href="https://wa.me/201202431926?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%A8%D9%86%D8%B7%D8%A7%D9%84%D9%88%D9%86%20%D8%AC%D9%8A%D9%86%D8%B3%20%D9%85%D9%86%20M2K">اسأل عن الجينس على واتساب</a>
+        <div class="buy-row">
+          <button class="btn btn-red btn-block" type="button" data-add="jeans">أضف للسلة</button>
+          <p class="add-hint" data-hint="jeans">اختار المقاس الأول.</p>
+        </div>
+        <a class="link-wa" href="https://wa.me/201202431926?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%20%D8%B9%D9%86%20%D8%A8%D9%86%D8%B7%D8%A7%D9%84%D9%88%D9%86%20%D8%AC%D9%8A%D9%86%D8%B3%20%D9%85%D9%86%20M2K">أو اسأل عن الجينس على واتساب ←</a>
       </div>
     </article>
   </div>
@@ -230,6 +243,22 @@
   </div>
 </footer>
 
+<div class="cart-overlay" id="cart-overlay" hidden></div>
+<aside class="cart" id="cart" aria-label="السلة" aria-hidden="true">
+  <div class="cart-head">
+    <h2>السلة</h2>
+    <button class="cart-close" id="cart-close" type="button" aria-label="اقفل السلة">✕</button>
+  </div>
+  <div class="cart-body" id="cart-body"></div>
+  <div class="cart-foot" id="cart-foot" hidden>
+    <p class="cart-total"><span>الإجمالي</span> <span id="cart-total">0 جنيه</span></p>
+    <p class="cart-note">الدفع والتوصيل بيتأكدوا على واتساب.</p>
+    <a class="btn btn-red btn-block" id="cart-confirm" href="#" target="_blank" rel="noopener">أكّد الطلب على واتساب</a>
+  </div>
+</aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="products.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

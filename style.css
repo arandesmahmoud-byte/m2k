@@ -342,3 +342,6 @@ body.cart-open{overflow:hidden}
 .done-title{font-size:20px;font-weight:900}
 .done-text{margin-top:10px;font-size:13.5px;color:#3f3f46;line-height:1.7}
 .done-hint{color:var(--gray);font-size:12.5px}
+
+/* honeypot — hidden from people, visible to bots */
+.hp-field{position:absolute !important;left:-9999px !important;top:auto;width:1px;height:1px;opacity:0;pointer-events:none}

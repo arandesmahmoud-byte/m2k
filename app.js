@@ -550,5 +550,173 @@
     });
   });
 
+  /* ---------------- كتالوج المنتجات من الشيت ---------------- */
+  var CAT_ORDER = ['بنطالون جينس', 'سويت شيرت', 'جواكت', 'كوتشات وأحذية', 'بنطالون مالتون'];
+
+  function waLink(name) {
+    return 'https://wa.me/' + WA_PHONE + '?text=' + encodeURIComponent('السلام عليكم، عايز أسأل عن ' + name + ' من M2K');
+  }
+
+  function cardHtml(p) {
+    var photos = (p.photos || []).filter(Boolean);
+    var main = photos[0] || '';
+    var hasDiscount = typeof p.price === 'number' && typeof p.oldPrice === 'number' && p.oldPrice > p.price;
+    var out = p.inStock === false;
+    var noPrice = typeof p.price !== 'number';
+    var h = '<article class="product" data-card="' + esc(p.id) + '">';
+    h += '<div class="product-media">';
+    if (hasDiscount) h += '<span class="badge">خصم <bdi dir="ltr">' + Math.round((1 - p.price / p.oldPrice) * 100) + '%</bdi></span>';
+    if (out) h += '<span class="badge badge-out">خلص</span>';
+    h += '<img class="product-photo" src="' + esc(main) + '" alt="' + esc(p.name) + '">';
+    if (photos.length > 1) {
+      h += '<div class="thumbs" role="group" aria-label="صور الموديل">' + photos.map(function (src, i) {
+        return '<button type="button" class="thumb' + (i === 0 ? ' is-active' : '') + '" data-photo="' + esc(src) + '" aria-label="صورة ' + (i + 1) + '"><img src="' + esc(src) + '" alt=""></button>';
+      }).join('') + '</div>';
+    }
+    h += '</div><div class="product-copy">';
+    h += '<p class="eyebrow">' + esc(p.note || 'من M2K') + '</p>';
+    h += '<h3 class="product-title">' + esc(p.name) + '</h3>';
+    h += '<p class="price">' + (noPrice ? '<span class="now">السعر قريب</span>'
+      : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
+    h += '<p class="brandline">M2K</p>';
+
+    if ((p.colours || []).length) {
+      h += '<div class="option" data-option="colour"><p class="option-label">اللون: <span class="option-value">اختار اللون</span></p>' +
+        '<div class="swatches" role="group" aria-label="اللون">' + p.colours.map(function (c, i) {
+          var photo = photos.length === p.colours.length ? photos[i] : '';
+          return '<button type="button" class="swatch" data-colour="' + esc(c) + '"' + (photo ? ' data-photo="' + esc(photo) + '"' : '') + ' aria-label="' + esc(c) + '"></button>';
+        }).join('') + '</div></div>';
+    }
+    if ((p.sizes || []).length) {
+      h += '<div class="option" data-option="size"><p class="option-label">المقاس: <span class="option-value size-value">اختار مقاسك</span></p>' +
+        '<div class="sizes" data-sizes-for="' + esc(p.id) + '" role="group" aria-label="المقاس"></div></div>';
+    }
+    h += '<dl class="details">';
+    if ((p.sizes || []).length) h += '<div><dt>المقاسات</dt><dd>' + esc(p.sizes.join(' · ')) + '</dd></div>';
+    h += '<div><dt>التوصيل</dt><dd>داخل مصر بس</dd></div>';
+    h += '<div><dt>الدفع</dt><dd>يوجد تحويل فودافون كاش · إنستاباي · كاش عند الاستلام</dd></div>';
+    h += '</dl>';
+    h += '<div class="buy-row"><button class="btn btn-red btn-block" type="button" data-add="' + esc(p.id) + '"' + (out || noPrice ? ' disabled' : '') + '>' +
+      (out ? 'خلص دلوقتي' : 'أضف للسلة') + '</button><p class="add-hint" data-hint="' + esc(p.id) + '">اختار اللون والمقاس الأول.</p></div>';
+    h += '<a class="link-wa" href="' + esc(waLink(p.name)) + '">أو اسأل عنه على واتساب ←</a>';
+    h += '</div></article>';
+    return h;
+  }
+
+  function bindCard(card, p) {
+    var img = card.querySelector('.product-photo');
+    var thumbs = Array.prototype.slice.call(card.querySelectorAll('.thumb'));
+    var swatches = Array.prototype.slice.call(card.querySelectorAll('.swatch'));
+    var colourLabel = card.querySelector('[data-option="colour"] .option-value');
+    var sizeLabel = card.querySelector('.size-value');
+    var sizeWrap = card.querySelector('[data-sizes-for]');
+    var colourBox = card.querySelector('[data-option="colour"]');
+    var sizeBox = card.querySelector('[data-option="size"]');
+    var hint = card.querySelector('[data-hint]');
+    var addBtn = card.querySelector('[data-add]');
+    var chosenColour = null;
+    var chosenSize = null;
+
+    function setImg(src) { if (img && src) img.src = src; }
+    function mark(list, el) { list.forEach(function (x) { x.classList.toggle('is-active', x === el); }); }
+
+    thumbs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        mark(thumbs, t);
+        setImg(t.getAttribute('data-photo'));
+      });
+    });
+
+    swatches.forEach(function (s) {
+      s.addEventListener('click', function () {
+        chosenColour = s.getAttribute('data-colour');
+        if (colourLabel) colourLabel.textContent = chosenColour;
+        mark(swatches, s);
+        if (colourBox) colourBox.classList.remove('is-invalid');
+        if (hint) hint.classList.remove('is-visible');
+        var src = s.getAttribute('data-photo');
+        if (src) setImg(src);
+      });
+    });
+
+    if (sizeWrap && (p.sizes || []).length) {
+      p.sizes.forEach(function (size) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'size';
+        b.textContent = size;
+        b.addEventListener('click', function () {
+          chosenSize = size;
+          if (sizeLabel) sizeLabel.textContent = size;
+          Array.prototype.slice.call(sizeWrap.children).forEach(function (c) { c.classList.toggle('is-active', c === b); });
+          if (sizeBox) sizeBox.classList.remove('is-invalid');
+          if (hint) hint.classList.remove('is-visible');
+        });
+        sizeWrap.appendChild(b);
+      });
+    }
+
+    if (addBtn && !addBtn.disabled) {
+      addBtn.addEventListener('click', function () {
+        var missing = false;
+        if (swatches.length && !chosenColour) { if (colourBox) colourBox.classList.add('is-invalid'); missing = true; }
+        if ((p.sizes || []).length && !chosenSize) { if (sizeBox) sizeBox.classList.add('is-invalid'); missing = true; }
+        if (missing) {
+          if (hint) hint.classList.add('is-visible');
+          if (colourBox && !chosenColour) colourBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          else if (sizeBox) sizeBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        addItem(p.id, chosenColour || '', chosenSize || '');
+        toast('اتضاف للسلة');
+        step = STEP.CART;
+        openCart();
+      });
+    }
+  }
+
+  function renderCatalog(list) {
+    var wrap = document.getElementById('catalog');
+    if (!wrap || !list || !list.length) return;
+    var byCat = {};
+    list.forEach(function (p) {
+      var c = p.category || 'بنطالون جينس';
+      (byCat[c] = byCat[c] || []).push(p);
+    });
+    var cats = CAT_ORDER.filter(function (c) { return byCat[c]; });
+    Object.keys(byCat).forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
+
+    var html = '';
+    cats.forEach(function (cat, i) {
+      var id = cat === 'بنطالون جينس' ? 'jeans' : 'cat-' + i;
+      html += '<section class="section' + (i % 2 === 0 ? ' section-soft' : '') + '" id="' + id + '"><div class="wrap">' +
+        '<h2 class="sec-title"><span>' + esc(cat) + '</span></h2>' +
+        byCat[cat].map(cardHtml).join('') + '</div></section>';
+    });
+
+    var staticJeans = document.querySelector('section[data-static="1"]');
+    if (staticJeans) { staticJeans.removeAttribute('id'); staticJeans.hidden = true; }
+
+    wrap.innerHTML = html;
+
+    Array.prototype.slice.call(wrap.querySelectorAll('[data-card]')).forEach(function (card) {
+      var p = (window.M2K_PRODUCTS || {})[card.getAttribute('data-card')];
+      if (p) bindCard(card, p);
+    });
+
+    Array.prototype.slice.call(document.querySelectorAll('.grid .card')).forEach(function (card) {
+      var h3 = card.querySelector('h3');
+      var name = h3 ? h3.textContent.trim() : '';
+      if (name && byCat[name]) card.hidden = true;
+    });
+  }
+
+  document.addEventListener('m2k:products', function () {
+    PRODUCTS = window.M2K_PRODUCTS || {};
+    renderCatalog(window.M2K_CATALOG || []);
+    render();
+  });
+
+
   render();
 })();

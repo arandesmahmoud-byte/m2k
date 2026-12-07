@@ -12,7 +12,7 @@
  *     وأي محافظة بسعر خاص لو حبيت. العميل بيختار محافظته في الطلب،
  *     والشحن بيتحسب في السيرفر (مش من المتصفح) وبيتسجل مع الطلب.
  *
- *  علامة النسخة: M2K-DEL-ORD-V5
+ *  علامة النسخة: M2K-TRACK-V6
  *
  * طريقة النشر (مرة واحدة):
  *  1) الصق الكود كله مكان القديم في Apps Script.
@@ -40,7 +40,7 @@ var DEFAULT_CATS = [
   { id: 'jeans', name: 'بنطالون جينس', image: 'https://arandesmahmoud-byte.github.io/m2k/jeans-pistachio-2.jpg' }
 ];
 var CATEGORIES = DEFAULT_CATS.map(function (c) { return c.name; });
-var STATUSES = ['جديد', 'اتأكد', 'اتسلّم', 'اتلغى'];
+var STATUSES = ['جديد', 'اتأكد', 'مع شركة الشحن', 'اتسلّم', 'اتلغى'];
 
 /* محافظات مصر كلها. القاهرة والجيزة بسعر شحن، والباقي بسعر تاني. */
 var GOVS = [
@@ -117,6 +117,21 @@ function doPost(e) {
 
     var data;
     try { data = JSON.parse(raw); } catch (err) { return json({ ok: false, error: 'bad_json' }); }
+
+    /* ---- طلبات العميل: متابعة، تعديل، إلغاء ---- */
+    if (data.action === 'order' || data.action === 'orders' || data.action === 'order_update' || data.action === 'order_cancel') {
+      var pk = phoneKey_(data.phone);
+      if (!pk) return json({ ok: false, error: 'phone' });
+      var lcache = CacheService.getScriptCache();
+      var lkey = 'look:' + pk + ':' + Math.floor(Date.now() / 3600000);
+      var lhits = Number(lcache.get(lkey) || 0);
+      if (lhits >= 60) return json({ ok: false, error: 'rate_limited' });
+      lcache.put(lkey, String(lhits + 1), 3600);
+      if (data.action === 'order') return json(api_customer_order(data.id, data.phone));
+      if (data.action === 'orders') return json(api_my_orders(data.phone));
+      if (data.action === 'order_update') return json(api_customer_update(data.id, data.phone, data.patch));
+      return json(api_customer_cancel(data.id, data.phone));
+    }
 
     if (data.hp) return json({ ok: false, error: 'spam' });
     if (!data.t || (Date.now() - Number(data.t)) < MIN_FILL_MS) return json({ ok: false, error: 'too_fast' });
@@ -640,7 +655,7 @@ function parseItems_(text, idsCsv) {
 }
 
 function summary_(products, orders) {
-  var SOLD = ['اتأكد', 'اتسلّم'];
+  var SOLD = ['اتأكد', 'مع شركة الشحن', 'اتسلّم'];
   var byStatus = {};
   STATUSES.forEach(function (s) { byStatus[s] = 0; });
 
@@ -1140,6 +1155,171 @@ function api_delete_order(orderId) {
   sh.deleteRow(row);
   SpreadsheetApp.flush();
   return { ok: true, id: id, row: row };
+}
+
+/* ===================== طلبات العميل ===================== */
+
+/* الموبايل بيتقارن بآخر 10 أرقام، عشان 01098401244 و 1098401244 يبقوا نفس الرقم */
+function phoneKey_(v) {
+  var d = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+  return d.length > 10 ? d.slice(-10) : d;
+}
+
+function normName_(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/* بترجّع الطلب بس لو رقم الطلب والموبايل بتاعه هو نفسه — غير كده مفيش */
+function customerOrder_(orderId, phone) {
+  var id = str(orderId, 40);
+  var pk = phoneKey_(phone);
+  if (!id || !pk) return null;
+  var sh = sheet_(T_ORDERS);
+  if (!sh) return null;
+  var row = findOrderRow_(sh, id);
+  if (!row) return null;
+  var all = readOrders_();
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].orderId !== id) continue;
+    if (phoneKey_(all[i].phone) !== pk) return null;
+    return { order: all[i], row: row, sheet: sh };
+  }
+  return null;
+}
+
+/* الشكل اللي بيوصل للموقع: بدون أي بيانات تخص طلبات تانية */
+function orderPublic_(o) {
+  var st = o.status;
+  return {
+    id: o.orderId,
+    date: o.date,
+    status: st,
+    name: o.name,
+    phone: phoneKey_(o.phone),
+    gov: o.gov,
+    address: o.address,
+    notes: o.notes,
+    items: (o.lines || []).map(function (l) {
+      return { name: l.name, colour: l.colour, size: l.size, qty: l.qty, lineTotal: l.lineTotal };
+    }),
+    total: o.total,
+    shipping: o.shipping,
+    grand: o.grandTotal,
+    canEdit: st === STATUSES[0],
+    canCancel: st === STATUSES[0] || st === STATUSES[1] || st === STATUSES[2]
+  };
+}
+
+var NOT_FOUND_ORDER = 'مفيش طلب بالرقم ده على الموبايل ده. راجع رقم الطلب والرقم اللي طلبت بيه.';
+
+/* كل طلبات رقم موبايل واحد — ملخص بس، والتفاصيل بتيجي من api_customer_order */
+function api_my_orders(phone) {
+  var pk = phoneKey_(phone);
+  if (!pk) return { ok: false, error: 'phone', message: 'اكتب رقم الموبايل اللي طلبت بيه.' };
+  var all = readOrders_();
+  var mine = [];
+  for (var i = 0; i < all.length && mine.length < 20; i++) {
+    var o = all[i];
+    if (phoneKey_(o.phone) !== pk) continue;
+    mine.push({
+      id: o.orderId,
+      date: o.date,
+      status: o.status,
+      total: o.total,
+      grand: o.grandTotal,
+      count: (o.lines || []).length,
+      canEdit: o.status === STATUSES[0],
+      canCancel: o.status === STATUSES[0] || o.status === STATUSES[1] || o.status === STATUSES[2]
+    });
+  }
+  return { ok: true, orders: mine };
+}
+
+function api_customer_order(orderId, phone) {
+  var hit = customerOrder_(orderId, phone);
+  if (!hit) return { ok: false, error: 'not_found', message: NOT_FOUND_ORDER };
+  return { ok: true, order: orderPublic_(hit.order) };
+}
+
+/* تعديل الطلب: بس وهو لسه جديد (مش متأكد). الأسعار بتتحسب من تاب المنتجات،
+   مش من اللي جاي من المتصفح. */
+function api_customer_update(orderId, phone, patch) {
+  var hit = customerOrder_(orderId, phone);
+  if (!hit) return { ok: false, error: 'not_found', message: NOT_FOUND_ORDER };
+  var o = hit.order;
+  if (o.status !== STATUSES[0]) {
+    return { ok: false, error: 'locked', message: 'الطلب اتأكد خلاص، مش هينفع تعدّل. تقدر تلغيه من هنا.' };
+  }
+  patch = patch || {};
+
+  var name = patch.name == null ? o.name : str(patch.name, 120);
+  var gov = patch.gov == null ? o.gov : resolveGov_({ gov: str(patch.gov, 60), city: '' });
+  var address = patch.address == null ? o.address : str(patch.address, 500);
+  var notes = patch.notes == null ? o.notes : str(patch.notes, 500);
+
+  if (name.length < 3) return { ok: false, error: 'name', message: 'اكتب الاسم.' };
+  if (govIndex(gov) < 0) return { ok: false, error: 'gov', message: 'اختار المحافظة.' };
+  if (address.length < 10) return { ok: false, error: 'address', message: 'اكتب العنوان بالتفصيل.' };
+
+  var lines = (o.lines || []).map(function (l) {
+    return { id: l.id || '', name: l.name, colour: l.colour, size: l.size, qty: l.qty };
+  });
+
+  if (Array.isArray(patch.lines)) {
+    patch.lines.forEach(function (ch) {
+      var idx = parseInt(ch && ch.i, 10);
+      if (!(idx >= 0 && idx < lines.length)) return;
+      var q = parseInt(ch.qty, 10);
+      if (isNaN(q)) return;
+      lines[idx].qty = Math.max(0, Math.min(99, q));
+    });
+    lines = lines.filter(function (l) { return l.qty > 0; });
+  }
+  if (!lines.length) return { ok: false, error: 'items', message: 'سيب منتج واحد على الأقل في الطلب.' };
+
+  var products = readProducts_(false);
+  var byId = {}, byName = {};
+  products.forEach(function (pr) { byId[pr.id] = pr; byName[normName_(pr.name)] = pr; });
+
+  var total = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var pr2 = (lines[i].id && byId[lines[i].id]) || byName[normName_(lines[i].name)];
+    var price = pr2 && typeof pr2.price === 'number' ? pr2.price : null;
+    if (price === null) return { ok: false, error: 'price', message: 'سعر منتج من اللي في الطلب مش متحدد. كلمنا على واتساب.' };
+    lines[i].name = pr2.name;
+    lines[i].id = pr2.id;
+    lines[i].price = price;
+    total += price * lines[i].qty;
+  }
+
+  var fee = shipFee_(readShipping_(), gov);
+  if (fee === null) return { ok: false, error: 'gov', message: 'الشحن للمحافظة دي مش متحدد.' };
+
+  var built = { name: name, phone: o.phone, city: gov, gov: gov, address: address, notes: notes, total: total, shipping: fee, items: lines };
+  var sh = hit.sheet, row = hit.row;
+  sh.getRange(row, 2, 1, 7).setValues([[name, o.phone, gov, address, notes, itemsText(built), total]]);
+  sh.getRange(row, 12, 1, 3).setValues([[
+    lines.map(function (l) { return l.id; }).filter(String).join(','),
+    fee,
+    total + fee
+  ]]);
+  SpreadsheetApp.flush();
+  clearCatalogCache_();
+  var fresh = customerOrder_(orderId, phone);
+  return { ok: true, order: fresh ? orderPublic_(fresh.order) : null };
+}
+
+/* الإلغاء: مسموح لحد ما الطلب يتسلّم. مش بيمسح السطر، بيحوّل حالته لـ«اتلغى». */
+function api_customer_cancel(orderId, phone) {
+  var hit = customerOrder_(orderId, phone);
+  if (!hit) return { ok: false, error: 'not_found', message: NOT_FOUND_ORDER };
+  var st = hit.order.status;
+  if (st === 'اتلغى') return { ok: true, order: orderPublic_(hit.order), already: true };
+  if (st === 'اتسلّم') return { ok: false, error: 'delivered', message: 'الطلب اتسلّم خلاص، مش هينفع يتلغي.' };
+  hit.sheet.getRange(hit.row, 11).setValue('اتلغى');
+  SpreadsheetApp.flush();
+  var fresh = customerOrder_(orderId, phone);
+  return { ok: true, order: fresh ? orderPublic_(fresh.order) : null };
 }
 
 /* ===================== صور المنتجات (رفع من جهازك) ===================== */

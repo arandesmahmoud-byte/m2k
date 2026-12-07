@@ -354,6 +354,7 @@
       items: cart.map(function (it) {
         var p = PRODUCTS[it.id] || {};
         return {
+          id: it.id,
           name: p.name || it.id,
           colour: it.colour,
           size: it.size,

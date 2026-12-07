@@ -39,7 +39,7 @@ window.M2K_PRODUCTS = {
     if (xhr.status < 200 || xhr.status >= 300) return;
     var data;
     try { data = JSON.parse(xhr.responseText); } catch (e) { return; }
-    if (!data || !data.ok || !Array.isArray(data.products) || !data.products.length) return;
+    if (!data || !data.ok || !Array.isArray(data.products)) return;
 
     var map = {};
     var list = [];
@@ -62,8 +62,6 @@ window.M2K_PRODUCTS = {
       map[item.id] = item;
       list.push(item);
     });
-    if (!list.length) return;
-
     window.M2K_PRODUCTS = map;
     window.M2K_CATALOG = list;
     ready();

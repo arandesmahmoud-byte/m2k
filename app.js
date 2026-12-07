@@ -222,6 +222,7 @@
   var step = STEP.CART;
   var errors = {};
   var doneMode = 'fallback';
+  var submitting = false;
 
   function toast(msg) {
     if (!toastEl) return;
@@ -593,9 +594,11 @@
       '<p class="cart-note">الدفع والتوصيل بيتأكدوا بعد ما تبعت الطلب.</p>';
     foot.hidden = false;
     foot.innerHTML =
-      '<a class="btn btn-red btn-block" id="cart-confirm" href="https://wa.me/' + WA_PHONE + '?text=' +
-        encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">' +
-        (orderEndpoint() ? 'تأكيد الطلب' : 'تأكيد الطلب على واتساب') + '</a>' +
+      (submitting
+        ? '<span class="btn btn-red btn-block" id="cart-confirm" aria-disabled="true" aria-busy="true" style="opacity:.7;pointer-events:none;cursor:default">بنبعت الطلب...</span>'
+        : '<a class="btn btn-red btn-block" id="cart-confirm" href="https://wa.me/' + WA_PHONE + '?text=' +
+            encodeURIComponent(buildMessage()) + '" target="_blank" rel="noopener">' +
+            (orderEndpoint() ? 'تأكيد الطلب' : 'تأكيد الطلب على واتساب') + '</a>') +
       '<button type="button" class="btn btn-ghost-dark btn-block" id="back-to-details">رجوع</button>';
   }
 
@@ -707,20 +710,27 @@
       if (!btn) return;
 
       if (btn.id === 'cart-confirm') {
+        // قفل ضد الضغط مرتين: الطلب بيتبعت مرة واحدة بس حتى لو حد دوس كذا مرة
+        if (submitting) { e.preventDefault(); return; }
         var endpoint = orderEndpoint();
         if (!endpoint) {
+          submitting = true;
           doneMode = 'fallback';
-          setTimeout(function () { step = STEP.DONE; render(); }, 500);
+          setTimeout(function () { submitting = false; step = STEP.DONE; render(); }, 500);
           return;
         }
         e.preventDefault();
-        var label = btn.textContent;
+        submitting = true;
         btn.textContent = 'بنبعت الطلب...';
         if (window.M2K) M2K.translate(btn);
         btn.style.opacity = '.7';
+        btn.style.pointerEvents = 'none';
+        btn.style.cursor = 'default';
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('aria-busy', 'true');
+        if (btn.removeAttribute) btn.removeAttribute('href');
         submitOrder(endpoint).then(function (ok) {
-          btn.textContent = label;
-          btn.style.opacity = '';
+          submitting = false;
           doneMode = ok ? 'sent' : 'error';
           step = STEP.DONE;
           render();

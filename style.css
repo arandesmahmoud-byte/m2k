@@ -638,3 +638,7 @@ body.cart-open{overflow:hidden}
 @media (max-width:760px){
   .hero{min-height:72vh}
 }
+
+/* ---------- صور الموديل في كارت الجريد ---------- */
+.gcard-media .thumbs{justify-content:center;background:transparent;padding:8px 8px 0}
+.gcard-media .thumb{width:30px;height:30px}

@@ -349,3 +349,5 @@ body.cart-open{overflow:hidden}
 /* كتالوج من الشيت */
 .badge-out{inset-inline-start:auto;inset-inline-end:12px;background:#111}
 .product + .product{margin-top:22px}
+
+.empty-cat{background:#fff;border:1px dashed var(--line);padding:30px 20px;text-align:center;color:var(--gray);font-size:15px;line-height:1.8}

@@ -676,9 +676,21 @@
     }
   }
 
+  function hideStaticCard() {
+    var staticJeans = document.querySelector('section[data-static="1"]');
+    if (staticJeans) { staticJeans.removeAttribute('id'); staticJeans.hidden = true; }
+  }
+
   function renderCatalog(list) {
     var wrap = document.getElementById('catalog');
-    if (!wrap || !list || !list.length) return;
+    if (!wrap) return;
+    list = list || [];
+    if (!list.length) {
+      hideStaticCard();
+      wrap.innerHTML = '<section class="section"><div class="wrap">' +
+        '<p class="empty-cat">مفيش منتجات معروضة دلوقتي. تابعنا، هينزل الجديد قريب.</p></div></section>';
+      return;
+    }
     var byCat = {};
     list.forEach(function (p) {
       var c = p.category || 'بنطالون جينس';
@@ -695,8 +707,7 @@
         byCat[cat].map(cardHtml).join('') + '</div></section>';
     });
 
-    var staticJeans = document.querySelector('section[data-static="1"]');
-    if (staticJeans) { staticJeans.removeAttribute('id'); staticJeans.hidden = true; }
+    hideStaticCard();
 
     wrap.innerHTML = html;
 
@@ -712,8 +723,22 @@
     });
   }
 
+  function syncCartWithCatalog() {
+    var before = cart.length;
+    cart = cart.filter(function (it) {
+      var p = PRODUCTS[it.id];
+      return !!p && p.inStock !== false;
+    });
+    if (cart.length !== before) {
+      writeJSON(CART_KEY, cart);
+      if (!cart.length && step !== STEP.DONE) step = STEP.CART;
+      toast('شيلنا من السلة منتجات خلصت أو مش معروضة');
+    }
+  }
+
   document.addEventListener('m2k:products', function () {
     PRODUCTS = window.M2K_PRODUCTS || {};
+    syncCartWithCatalog();
     renderCatalog(window.M2K_CATALOG || []);
     render();
   });

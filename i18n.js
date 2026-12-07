@@ -47,6 +47,7 @@
     'طلباتك': 'Your orders',
     '‹ كل الطلبات': '‹ All orders',
     'مفيش طلبات على الرقم ده.': 'No orders on this number.',
+    'الطلب مع شركة الشحن، مش هينفع يتلغى.': 'The order is with the shipping company, so it cannot be cancelled.',
     'جديد': 'New',
     'اتأكد': 'Confirmed',
     'مع شركة الشحن': 'With the shipping company',

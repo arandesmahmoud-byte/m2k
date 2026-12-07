@@ -351,3 +351,13 @@ body.cart-open{overflow:hidden}
 .product + .product{margin-top:22px}
 
 .empty-cat{background:#fff;border:1px dashed var(--line);padding:30px 20px;text-align:center;color:var(--gray);font-size:15px;line-height:1.8}
+
+/* ---------- بدائل الصور + سواتش بلون باين ---------- */
+.photo-ph{
+  width:100%;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;
+  background:repeating-linear-gradient(45deg,#f4f1ea,#f4f1ea 12px,#eae4d9 12px,#eae4d9 24px);
+  color:#8a8378;font-size:13px;font-weight:700;text-align:center;padding:16px;line-height:1.6;
+}
+.thumb.is-broken{opacity:.45}
+.thumb.is-broken img{filter:grayscale(1)}
+.swatch{background-clip:padding-box}

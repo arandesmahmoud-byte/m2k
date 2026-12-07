@@ -1437,6 +1437,7 @@
     not_found: 'مفيش طلب بالرقم ده على الموبايل ده. راجع رقم الطلب والرقم اللي طلبت بيه.',
     locked: 'الطلب اتأكد خلاص، مش هينفع تعدّل. تقدر تلغيه من تحت.',
     delivered: 'الطلب اتسلّم، مش هينفع يتلغى.',
+    shipped: 'الطلب مع شركة الشحن، مش هينفع يتلغى.',
     phone: 'اكتب رقم الموبايل اللي طلبت بيه.',
     id: 'اكتب رقم الطلب.',
     name: 'اكتب الاسم.',
@@ -1480,6 +1481,11 @@
     if (s === 'اتسلّم') return 'delivered';
     if (s === 'اتلغى') return 'cancelled';
     return 'new';
+  }
+  /* الإلغاء مسموح بس والطلب جديد أو اتأكد. بعد ما يروح لشركة الشحن مفيش إلغاء. */
+  function canCancelNow(order) {
+    if (!order) return false;
+    return order.status === 'جديد' || order.status === 'اتأكد';
   }
   function post(payload) {
     var url = endpoint();
@@ -1628,16 +1634,20 @@
       '</div>';
     }
     var html = '<div class="ord-actions">';
+    var cancelable = canCancelNow(order);
     if (order.canEdit) {
       html += '<button type="button" class="btn btn-red btn-block" id="ord-edit">عدّل الطلب</button>';
-    } else if (order.canCancel && order.status !== 'اتلغى') {
+    } else if (cancelable) {
       html += '<p class="ord-locked">الطلب اتأكد خلاص، مش هينفع تعدّل. تقدر تلغيه من تحت.</p>';
     }
-    if (order.canCancel && order.status !== 'اتلغى') {
+    if (cancelable) {
       html += state.confirmCancel
         ? '<button type="button" class="btn btn-warn btn-block" id="ord-cancel-do"' + (state.busy ? ' disabled' : '') + '>متأكد؟ اضغط تاني للإلغاء</button>' +
           '<button type="button" class="btn btn-ghost-dark btn-block" id="ord-cancel-no">رجوع</button>'
         : '<button type="button" class="btn btn-ghost-dark btn-block" id="ord-cancel">إلغاء الطلب</button>';
+    }
+    if (order.status === 'مع شركة الشحن') {
+      html += '<p class="ord-locked">الطلب مع شركة الشحن، مش هينفع يتلغى.</p>';
     }
     if (order.status === 'اتسلّم') {
       html += '<p class="ord-locked">الطلب اتسلّم. شكرًا ليك.</p>';

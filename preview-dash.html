@@ -241,7 +241,7 @@ function openForm(p){
     '<label class="f"><span>السعر القديم (اختياري)</span><input id="f-old" inputmode="numeric" value="'+(p.oldPrice==null?'':p.oldPrice)+'"></label>'+
     '</div>'+
     '<label class="f"><span>الألوان (بينهم فاصلة)</span><input id="f-colours" value="'+esc((p.colours||[]).join('، '))+'"></label>'+
-    '<label class="f"><span>المقاسات (بينهم فاصلة)</span><input id="f-sizes" value="'+esc((p.sizes||[]).join('، '))+'"></label>'+
+    '<label class="f"><span>المقاسات (بينهم فاصلة)</span><input id="f-sizes" dir="ltr" style="text-align:right" value="'+esc((p.sizes||[]).join('، '))+'"></label>'+
     '<label class="f"><span>صور (لينك في كل سطر — أول صورة هي الأساسية)</span><textarea id="f-photos" placeholder="https://arandesmahmoud-byte.github.io/m2k/jeans-pistachio-2.jpg">'+esc((p.photos||[]).join('\n'))+'</textarea></label>'+
     '<label class="f"><span>ملاحظة صغيرة تظهر فوق الاسم (اختياري)</span><input id="f-note" value="'+esc(p.note||'')+'" placeholder="موديل حقيقي"></label>'+
     '<label class="f"><input type="checkbox" id="f-stock"'+(p.inStock?' checked':'')+'> موجود في المخزن</label>'+

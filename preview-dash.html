@@ -301,7 +301,7 @@ function renderOrders(){
   if(!list.length) html+='<div class="empty">مفيش طلبات هنا.</div>';
   list.forEach(function(o){
     html+='<div class="ocard"><div class="ohead"><span>'+esc(o.orderId||('#'+o.row))+'</span><span>'+esc(o.date)+'</span></div>'+
-      '<p class="oname">'+esc(o.name)+'<a href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></p>'+
+      '<p class="oname">'+esc(o.name)+' <a dir="ltr" href="tel:'+esc(o.phone)+'">'+esc(o.phone)+'</a></p>'+
       '<p class="oaddr">'+esc(o.city)+' — '+esc(o.address)+'</p>'+
       '<ul class="oitems">'+(o.lines||[]).map(function(l){
         return '<li>'+esc(l.name)+(l.colour?' · '+esc(l.colour):'')+(l.size?' · مقاس '+esc(l.size):'')+' · عدد '+l.qty+(l.lineTotal!=null?' — '+l.lineTotal+' جنيه':'')+'</li>';

@@ -703,7 +703,7 @@
   }
   function catBySlug(slug) {
     var found = null;
-    catList().forEach(function (c) { if (c.id === slug) found = c; });
+    catList().forEach(function (c) { if (c.id === slug && c.visible !== false) found = c; });
     return found;
   }
   function slugForName(name) {

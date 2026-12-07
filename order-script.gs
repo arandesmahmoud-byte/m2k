@@ -12,7 +12,7 @@
  *     وأي محافظة بسعر خاص لو حبيت. العميل بيختار محافظته في الطلب،
  *     والشحن بيتحسب في السيرفر (مش من المتصفح) وبيتسجل مع الطلب.
  *
- *  علامة النسخة: M2K-TRACK-V6
+ *  علامة النسخة: M2K-TRACK-V7
  *
  * طريقة النشر (مرة واحدة):
  *  1) الصق الكود كله مكان القديم في Apps Script.
@@ -1206,7 +1206,7 @@ function orderPublic_(o) {
     shipping: o.shipping,
     grand: o.grandTotal,
     canEdit: st === STATUSES[0],
-    canCancel: st === STATUSES[0] || st === STATUSES[1] || st === STATUSES[2]
+    canCancel: st === STATUSES[0] || st === STATUSES[1]
   };
 }
 
@@ -1229,7 +1229,7 @@ function api_my_orders(phone) {
       grand: o.grandTotal,
       count: (o.lines || []).length,
       canEdit: o.status === STATUSES[0],
-      canCancel: o.status === STATUSES[0] || o.status === STATUSES[1] || o.status === STATUSES[2]
+      canCancel: o.status === STATUSES[0] || o.status === STATUSES[1]
     });
   }
   return { ok: true, orders: mine };
@@ -1315,6 +1315,7 @@ function api_customer_cancel(orderId, phone) {
   if (!hit) return { ok: false, error: 'not_found', message: NOT_FOUND_ORDER };
   var st = hit.order.status;
   if (st === 'اتلغى') return { ok: true, order: orderPublic_(hit.order), already: true };
+  if (st === 'مع شركة الشحن') return { ok: false, error: 'shipped', message: 'الطلب مع شركة الشحن، مش هينفع يتلغى.' };
   if (st === 'اتسلّم') return { ok: false, error: 'delivered', message: 'الطلب اتسلّم خلاص، مش هينفع يتلغي.' };
   hit.sheet.getRange(hit.row, 11).setValue('اتلغى');
   SpreadsheetApp.flush();

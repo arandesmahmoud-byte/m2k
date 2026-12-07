@@ -967,10 +967,11 @@
       }).join('') + '</div>';
     }
     h += '</div><div class="gcard-body">';
+    var cardColours = colourList(p.colours);
     h += '<h3 class="gcard-name">' + esc(p.name) + '</h3>';
+    if (cardColours.length) h += '<span class="gcard-pill">' + esc(cardColours[0]) + '</span>';
     h += '<p class="gcard-price">' + (noPrice ? '<span class="now">السعر قريب</span>'
       : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
-    var cardColours = colourList(p.colours);
     if (cardColours.length) {
       h += '<div class="option g-opt" data-option="colour"><p class="option-label">اللون: <span class="option-value">اختار</span></p>' +
         '<div class="swatches" role="group" aria-label="اللون">' + cardColours.map(function (c, i) {
@@ -1052,6 +1053,8 @@
       s.addEventListener('click', function () {
         chosenColour = s.getAttribute('data-colour');
         if (colourLabel) { colourLabel.textContent = chosenColour; if (window.M2K) M2K.translate(colourLabel); }
+        var pill = card.querySelector('.gcard-pill');
+        if (pill) { pill.textContent = chosenColour; if (window.M2K) M2K.translate(pill); }
         mark(swatches, s);
         if (colourBox) colourBox.classList.remove('is-invalid');
         if (hint) hint.classList.remove('is-visible');
@@ -1273,7 +1276,19 @@
     });
   });
 
+  /* منيو الهيدر بتتبني من نفس الأقسام */
+  function renderNav() {
+    var host = document.getElementById('main-nav');
+    if (!host) return;
+    var cats = catList().filter(function (c) { return c.visible !== false; });
+    if (!cats.length) return;
+    host.innerHTML = cats.slice(0, 6).map(function (c) {
+      return '<a href="#/c/' + esc(c.id) + '">' + esc(c.name) + '</a>';
+    }).join('');
+  }
+
   function renderHome() {
+    renderNav();
     renderTiles();
     fillTileCounts();
     renderNewStrip();
@@ -1281,6 +1296,7 @@
   }
 
   function renderCategory(slug) {
+    renderNav();
     var host = document.getElementById('view-cat');
     if (!host) return;
     var catObj = catBySlug(slug);

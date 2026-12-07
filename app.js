@@ -12,7 +12,7 @@
   var COLOUR_HEX = [
     ['سماوي', '#7ec8e3'], ['لبني', '#9cc9e8'], ['تركواز', '#2bb3b1'], ['فيروزي', '#2bb3b1'],
     ['اخضر فاتح', '#9ccc65'], ['اخضر غامق', '#2e7d32'], ['اخضر', '#43a047'], ['زيتي', '#6b7f3a'],
-    ['فستقي', '#93c572'], ['بستاج', '#a8c98a'], ['مينت', '#a7e0c0'],
+    ['فستقي', '#93c572'], ['فسدقي', '#93c572'], ['فسدقى', '#93c572'], ['بستاج', '#a8c98a'], ['مينت', '#a7e0c0'],
     ['دنيم ازرق', '#3b5f8a'], ['ازرق فاتح', '#6fa8dc'], ['ازرق غامق', '#173f6b'], ['ازرق', '#1e5aa8'],
     ['كحلي', '#1b2a4a'], ['بيج', '#e3d5b8'], ['كريمي', '#f2e8d5'], ['اوف وايت', '#f4f1e8'],
     ['ابيض', '#ffffff'], ['اسود', '#111111'], ['رمادي فاتح', '#c9c9c9'], ['رمادي', '#8a8a8a'],
@@ -65,6 +65,20 @@
       if (h.i >= end) { out.push(h.hex); end = h.i + h.len; }
     });
     return out.slice(0, 3);
+  }
+
+  /* "سماوي واخضر فاتح" = لونين، بنفصلهم لو النصين معروفين كل واحد لوحده */
+  function colourList(raw) {
+    var out = [];
+    listSplit(raw).forEach(function (entry) {
+      var parts = entry.split(/\s+و(?=\S)/);
+      var ok = parts.length > 1 && parts.every(function (p) { return colourHexes(p).length > 0; });
+      (ok ? parts : [entry]).forEach(function (p) {
+        p = String(p).trim();
+        if (p && out.indexOf(p) < 0) out.push(p);
+      });
+    });
+    return out;
   }
 
   /* كل سواتش بياخد لون باين؛ لو الاسم مش معروف بنحط رمادي محايد بدل دايرة فاضية */
@@ -703,7 +717,7 @@
       : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
     h += '<p class="brandline">M2K</p>';
 
-    var cardColours = listSplit(p.colours);
+    var cardColours = colourList(p.colours);
     if (cardColours.length) {
       h += '<div class="option" data-option="colour"><p class="option-label">اللون: <span class="option-value">اختار اللون</span></p>' +
         '<div class="swatches" role="group" aria-label="اللون">' + cardColours.map(function (c, i) {

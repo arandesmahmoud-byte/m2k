@@ -1284,7 +1284,7 @@
     if (!cats.length) return;
     host.innerHTML = cats.slice(0, 6).map(function (c) {
       return '<a href="#/c/' + esc(c.id) + '">' + esc(c.name) + '</a>';
-    }).join('');
+    }).join('') + '<a href="#/track">تتبع طلبك</a>';
   }
 
   function renderHome() {
@@ -1392,6 +1392,432 @@
     render();
   });
 
+  /* أدوات بيستخدمها جزء تتبع الطلب تحت */
+  window.M2K_HELP = {
+    govList: govList,
+    shipFeeFor: shipFeeFor,
+    money: money,
+    toast: toast,
+    isEn: isEn
+  };
+
   route();
   render();
+})();
+/* ---------------- تتبع الطلب (من ناحية العميل) ---------------- */
+(function () {
+  'use strict';
+
+  var view = document.getElementById('view-track');
+  if (!view) return;
+
+  var H = window.M2K_HELP || {};
+  var PHONE_KEY = 'm2k_track_phone_v1';
+  var STEPS = ['جديد', 'اتأكد', 'مع شركة الشحن', 'اتسلّم'];
+
+  var MSG = {
+    not_found: 'مفيش طلب بالرقم ده على الموبايل ده. راجع رقم الطلب والرقم اللي طلبت بيه.',
+    locked: 'الطلب اتأكد خلاص، مش هينفع تعدّل. تقدر تلغيه من تحت.',
+    delivered: 'الطلب اتسلّم، مش هينفع يتلغى.',
+    phone: 'اكتب رقم الموبايل اللي طلبت بيه.',
+    id: 'اكتب رقم الطلب.',
+    name: 'اكتب الاسم.',
+    gov: 'اختار المحافظة.',
+    address: 'اكتب العنوان بالتفصيل.',
+    items: 'سيب منتج واحد على الأقل في الطلب.',
+    price: 'سعر منتج من اللي في الطلب مش متحدد. كلمنا على واتساب.',
+    net: 'النت مش واصل. جرّب تاني.',
+    offline: 'الطلب مش موصول بالموقع دلوقتي. كلمنا على واتساب.',
+    other: 'حصلت مشكلة. جرّب تاني.'
+  };
+
+  var state = { mode: 'id', order: null, list: null, busy: false, err: '', note: '', confirmCancel: false, edit: false };
+
+  function endpoint() { return String(window.M2K_ORDER_ENDPOINT || '').trim(); }
+  function t(s) { return window.M2K ? window.M2K.t(s) : s; }
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(n) { return H.money ? H.money(Number(n) || 0) : (Number(n) || 0) + ' جنيه'; }
+  function cleanPhone(v) { return String(v || '').replace(/[\s\-()]/g, ''); }
+  function savedPhone() {
+    try { return localStorage.getItem(PHONE_KEY) || ''; } catch (e) { return ''; }
+  }
+  function rememberPhone(v) {
+    try { localStorage.setItem(PHONE_KEY, String(v || '')); } catch (e) {}
+  }
+  function govOptions(sel) {
+    var list = (H.govList && H.govList()) || [];
+    return list.map(function (g) {
+      var name = g.name || g;
+      return '<option value="' + esc(name) + '"' + (name === sel ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+  }
+  function statusClass(s) {
+    if (s === 'جديد') return 'new';
+    if (s === 'اتأكد') return 'confirmed';
+    if (s === 'مع شركة الشحن') return 'shipping';
+    if (s === 'اتسلّم') return 'delivered';
+    if (s === 'اتلغى') return 'cancelled';
+    return 'new';
+  }
+  function post(payload) {
+    var url = endpoint();
+    if (!url) return Promise.resolve({ ok: false, error: 'offline' });
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: 'net' }; });
+  }
+
+  /* ---------------- الرسم ---------------- */
+  function shell(inner) {
+    view.innerHTML = '<div class="wrap track-wrap">' + inner + '</div>';
+    if (window.M2K) window.M2K.translate(view);
+  }
+
+  function searchHtml() {
+    var phone = savedPhone();
+    var isPhone = state.mode === 'phone';
+    return '' +
+      '<h1 class="sec-title track-title"><span>تتبع طلبك</span></h1>' +
+      '<p class="track-sub">اعرف طلبك وصل لفين. اكتب رقم الطلب ورقم الموبايل، أو دوّر برقم الموبايل على كل طلباتك.</p>' +
+      '<div class="track-tabs" role="tablist">' +
+        '<button type="button" class="track-tab' + (isPhone ? '' : ' is-on') + '" data-mode="id" role="tab" aria-selected="' + (isPhone ? 'false' : 'true') + '">برقم الطلب</button>' +
+        '<button type="button" class="track-tab' + (isPhone ? ' is-on' : '') + '" data-mode="phone" role="tab" aria-selected="' + (isPhone ? 'true' : 'false') + '">برقم الموبايل</button>' +
+      '</div>' +
+      '<form class="track-form" id="track-form" novalidate>' +
+        '<label class="tf" id="tf-id-wrap"' + (isPhone ? ' hidden' : '') + '>' +
+          '<span>رقم الطلب</span>' +
+          '<input id="tf-id" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="M2K-000000-000000" value="' + esc(state.typedId || '') + '">' +
+        '</label>' +
+        '<label class="tf">' +
+          '<span>رقم الموبايل</span>' +
+          '<input id="tf-phone" type="tel" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" value="' + esc(phone) + '">' +
+        '</label>' +
+        (state.err ? '<p class="track-err" role="alert">' + esc(state.err) + '</p>' : '') +
+        '<button class="btn btn-red btn-block" type="submit"' + (state.busy ? ' disabled' : '') + '>' + (isPhone ? 'اعرض طلباتي' : 'اعرض الطلب') + '</button>' +
+      '</form>' +
+      (state.list ? listHtml() : '');
+  }
+
+  function listHtml() {
+    var rows = state.list || [];
+    if (!rows.length) return '<p class="track-empty">مفيش طلبات على الرقم ده.</p>';
+    return '<div class="track-list">' +
+      '<p class="track-list-head">طلباتك (' + rows.length + ')</p>' +
+      rows.map(function (o) {
+        return '<button type="button" class="ord-row" data-open="' + esc(o.id) + '">' +
+          '<span class="ord-row-main">' +
+            '<bdi class="ord-row-id" dir="ltr">' + esc(o.id) + '</bdi>' +
+            '<span class="ord-row-meta">' + '<bdi dir="ltr">' + esc(o.date || '') + '</bdi> · ' + esc(money(o.grand)) + '</span>' +
+          '</span>' +
+          '<span class="ord-badge s-' + statusClass(o.status) + '">' + esc(o.status) + '</span>' +
+        '</button>';
+      }).join('') +
+    '</div>';
+  }
+
+  function stepsHtml(order) {
+    if (order.status === 'اتلغى') {
+      return '<div class="track-canceled"><b>الطلب اتلغى</b><span>لو ده مش صح، كلمنا على واتساب.</span></div>';
+    }
+    var at = STEPS.indexOf(order.status);
+    return '<ol class="track-steps">' +
+      STEPS.map(function (s, i) {
+        var cls = i < at ? ' is-done' : (i === at ? ' is-on' : '');
+        var sub = (s === 'مع شركة الشحن' && i === at) ? '<span class="ts-sub">التوصيل خلال 48 ساعة</span>' : '';
+        return '<li class="track-step' + cls + '"><span class="ts-dot" aria-hidden="true"></span><span class="ts-txt">' + esc(s) + '</span>' + sub + '</li>';
+      }).join('') +
+    '</ol>';
+  }
+
+  function itemsHtml(order) {
+    return '<ul class="ord-items">' +
+      (order.items || []).map(function (l, i) {
+        var meta = [l.colour, l.size].filter(Boolean).join(' · ');
+        return '<li class="ord-item">' +
+          '<span class="oi-name">' + esc(l.name) + (meta ? '<span class="oi-meta">' + esc(meta) + '</span>' : '') + '</span>' +
+          '<span class="oi-qty">عدد ' + esc(l.qty) + '</span>' +
+          '<span class="oi-price">' + esc(money(l.lineTotal)) + '</span>' +
+        '</li>';
+      }).join('') +
+    '</ul>';
+  }
+
+  function editItemsHtml(order) {
+    return '<ul class="ord-items ord-edit">' +
+      (order.items || []).map(function (l, i) {
+        var meta = [l.colour, l.size].filter(Boolean).join(' · ');
+        return '<li class="ord-item">' +
+          '<span class="oi-name">' + esc(l.name) + (meta ? '<span class="oi-meta">' + esc(meta) + '</span>' : '') + '</span>' +
+          '<span class="qty-step" data-i="' + i + '">' +
+            '<button type="button" class="qs-btn" data-qty="-1" data-i="' + i + '" aria-label="قلل">−</button>' +
+            '<b class="qs-num">' + esc(l.qty) + '</b>' +
+            '<button type="button" class="qs-btn" data-qty="1" data-i="' + i + '" aria-label="زوّد">+</button>' +
+          '</span>' +
+        '</li>';
+      }).join('') +
+    '</ul>';
+  }
+
+  function orderHtml(order) {
+    var edit = state.edit;
+    var head = '' +
+      '<div class="ord-card">' +
+        '<div class="ord-top">' +
+          '<div class="ord-top-l">' +
+            '<bdi class="ord-id" dir="ltr">' + esc(order.id) + '</bdi>' +
+            '<span class="ord-date" dir="ltr">' + esc(order.date || '') + '</span>' +
+          '</div>' +
+          '<span class="ord-badge s-' + statusClass(order.status) + '">' + esc(order.status) + '</span>' +
+        '</div>' +
+        stepsHtml(order) +
+        (state.note ? '<p class="track-ok" role="status">' + esc(state.note) + '</p>' : '') +
+        (state.err ? '<p class="track-err" role="alert">' + esc(state.err) + '</p>' : '') +
+        '<h3 class="ord-h">المنتجات</h3>' +
+        (edit ? editItemsHtml(order) : itemsHtml(order)) +
+        (edit ? detailsFormHtml(order) : '') +
+        '<dl class="ord-totals">' +
+          '<div><dt>الإجمالي</dt><dd>' + esc(money(order.total)) + '</dd></div>' +
+          '<div><dt>الشحن</dt><dd>' + esc(money(order.shipping)) + '</dd></div>' +
+          '<div class="ord-grand"><dt>المجموع</dt><dd>' + esc(money(order.grand)) + '</dd></div>' +
+        '</dl>' +
+        actionsHtml(order) +
+      '</div>';
+    return head;
+  }
+
+  function detailsFormHtml(order) {
+    return '' +
+      '<div class="ord-form">' +
+        '<label class="tf"><span>الاسم</span><input id="ef-name" type="text" value="' + esc(order.name || '') + '" maxlength="120"></label>' +
+        '<label class="tf"><span>المحافظة</span><select id="ef-gov">' + govOptions(order.gov) + '</select></label>' +
+        '<label class="tf"><span>العنوان</span><textarea id="ef-address" rows="2" maxlength="500">' + esc(order.address || '') + '</textarea></label>' +
+        '<label class="tf"><span>ملاحظات</span><textarea id="ef-notes" rows="2" maxlength="500">' + esc(order.notes || '') + '</textarea></label>' +
+      '</div>';
+  }
+
+  function actionsHtml(order) {
+    if (state.edit) {
+      return '<div class="ord-actions">' +
+        '<button type="button" class="btn btn-red btn-block" id="ef-save"' + (state.busy ? ' disabled' : '') + '>حفظ التعديلات</button>' +
+        '<button type="button" class="btn btn-ghost-dark btn-block" id="ef-cancel-edit">رجوع</button>' +
+      '</div>';
+    }
+    var html = '<div class="ord-actions">';
+    if (order.canEdit) {
+      html += '<button type="button" class="btn btn-red btn-block" id="ord-edit">عدّل الطلب</button>';
+    } else if (order.canCancel && order.status !== 'اتلغى') {
+      html += '<p class="ord-locked">الطلب اتأكد خلاص، مش هينفع تعدّل. تقدر تلغيه من تحت.</p>';
+    }
+    if (order.canCancel && order.status !== 'اتلغى') {
+      html += state.confirmCancel
+        ? '<button type="button" class="btn btn-warn btn-block" id="ord-cancel-do"' + (state.busy ? ' disabled' : '') + '>متأكد؟ اضغط تاني للإلغاء</button>' +
+          '<button type="button" class="btn btn-ghost-dark btn-block" id="ord-cancel-no">رجوع</button>'
+        : '<button type="button" class="btn btn-ghost-dark btn-block" id="ord-cancel">إلغاء الطلب</button>';
+    }
+    if (order.status === 'اتسلّم') {
+      html += '<p class="ord-locked">الطلب اتسلّم. شكرًا ليك.</p>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function render() {
+    if (state.order) {
+      shell('<button type="button" class="track-back" id="track-back">‹ كل الطلبات</button>' + orderHtml(state.order));
+    } else {
+      shell(searchHtml());
+    }
+  }
+
+  /* ---------------- الأفعال ---------------- */
+  function setErr(code, res) {
+    state.err = MSG[code] || (res && res.message) || MSG.other;
+  }
+
+  function lookup() {
+    var idEl = document.getElementById('tf-id');
+    var phEl = document.getElementById('tf-phone');
+    var id = idEl ? idEl.value.trim() : '';
+    var phone = cleanPhone(phEl ? phEl.value : '');
+    state.err = '';
+    state.note = '';
+    state.list = null;
+    state.order = null;
+    state.typedId = id;
+    if (!phone || phone.length < 10) { setErr('phone'); render(); return; }
+    if (state.mode === 'id' && !id) { setErr('id'); render(); return; }
+    rememberPhone(phone);
+    state.busy = true;
+    render();
+    var payload = state.mode === 'id'
+      ? { action: 'order', id: id, phone: phone }
+      : { action: 'orders', phone: phone };
+    post(payload).then(function (res) {
+      state.busy = false;
+      if (res && res.ok) {
+        if (state.mode === 'id') { state.order = res.order; }
+        else {
+          state.list = res.orders || [];
+          state.typedId = '';
+          if (state.list.length === 1) { state.order = null; }
+        }
+      } else {
+        setErr(res && res.error, res);
+      }
+      render();
+    });
+  }
+
+  function openOrder(id) {
+    var phone = savedPhone();
+    state.err = '';
+    state.note = '';
+    state.list = null;
+    state.order = null;
+    state.edit = false;
+    state.busy = true;
+    state.mode = 'id';
+    render();
+    post({ action: 'order', id: id, phone: phone }).then(function (res) {
+      state.busy = false;
+      if (res && res.ok) state.order = res.order;
+      else setErr(res && res.error, res);
+      render();
+    });
+  }
+
+  function saveEdit() {
+    var o = state.order;
+    if (!o) return;
+    var name = (document.getElementById('ef-name') || {}).value || '';
+    var gov = (document.getElementById('ef-gov') || {}).value || '';
+    var address = (document.getElementById('ef-address') || {}).value || '';
+    var notes = (document.getElementById('ef-notes') || {}).value || '';
+    var lines = [];
+    Array.prototype.forEach.call(view.querySelectorAll('.qs-num'), function (el, i) {
+      lines.push({ i: i, qty: parseInt(el.textContent, 10) || 0 });
+    });
+    state.err = '';
+    state.busy = true;
+    render();
+    post({
+      action: 'order_update', id: o.id, phone: savedPhone(),
+      name: name, gov: gov, address: address, notes: notes, lines: lines
+    }).then(function (res) {
+      state.busy = false;
+      if (res && res.ok) {
+        state.order = res.order || o;
+        state.edit = false;
+        state.note = 'الطلب اتحدّث.';
+      } else setErr(res && res.error, res);
+      render();
+    });
+  }
+
+  function cancelOrder() {
+    var o = state.order;
+    if (!o) return;
+    state.err = '';
+    state.busy = true;
+    state.confirmCancel = false;
+    render();
+    post({ action: 'order_cancel', id: o.id, phone: savedPhone() }).then(function (res) {
+      state.busy = false;
+      if (res && res.ok) {
+        state.order = res.order || o;
+        state.note = 'الطلب اتلغى.';
+      } else setErr(res && res.error, res);
+      render();
+    });
+  }
+
+  /* ---------------- الربط ---------------- */
+  view.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('button, [data-mode]') : null;
+    if (!el || !view.contains(el)) return;
+
+    if (el.hasAttribute('data-mode')) {
+      state.mode = el.getAttribute('data-mode');
+      state.err = '';
+      state.note = '';
+      state.list = null;
+      render();
+      return;
+    }
+    if (el.id === 'track-back') {
+      state.order = null;
+      state.edit = false;
+      state.err = '';
+      state.note = '';
+      state.confirmCancel = false;
+      state.mode = 'phone';
+      state.list = null;
+      render();
+      return;
+    }
+    if (el.hasAttribute('data-open')) { openOrder(el.getAttribute('data-open')); return; }
+    if (el.id === 'ord-edit') { state.edit = true; state.err = ''; state.note = ''; render(); return; }
+    if (el.id === 'ef-cancel-edit') { state.edit = false; state.err = ''; render(); return; }
+    if (el.id === 'ef-save') { saveEdit(); return; }
+    if (el.id === 'ord-cancel') { state.confirmCancel = true; render(); return; }
+    if (el.id === 'ord-cancel-no') { state.confirmCancel = false; render(); return; }
+    if (el.id === 'ord-cancel-do') { cancelOrder(); return; }
+    if (el.hasAttribute('data-qty')) {
+      var wrap = el.parentNode;
+      var num = wrap.querySelector('.qs-num');
+      var q = (parseInt(num.textContent, 10) || 0) + parseInt(el.getAttribute('data-qty'), 10);
+      q = Math.max(0, Math.min(99, q));
+      num.textContent = String(q);
+      wrap.classList.toggle('is-zero', q === 0);
+      return;
+    }
+  });
+
+  view.addEventListener('submit', function (e) {
+    if (!e.target || e.target.getAttribute('id') !== 'track-form') return;
+    e.preventDefault();
+    lookup();
+  });
+
+  /* ---------------- الراوت ---------------- */
+  function isTrack() { return /^#\/track\b/.test(location.hash || ''); }
+
+  function show() {
+    var home = document.getElementById('view-home');
+    var cat = document.getElementById('view-cat');
+    if (!isTrack()) {
+      view.hidden = true;
+      return false;
+    }
+    if (home) home.hidden = true;
+    if (cat) { cat.hidden = true; cat.innerHTML = ''; }
+    view.hidden = false;
+    return true;
+  }
+
+  function route() {
+    if (!show()) return;
+    render();
+    var nav = document.getElementById('main-nav');
+    if (nav) {
+      Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
+        a.classList.toggle('is-on', a.getAttribute('href') === '#/track');
+      });
+    }
+    document.title = window.M2K ? window.M2K.t('تتبع طلبك') + ' — M2K' : 'M2K';
+  }
+
+  window.addEventListener('hashchange', route);
+  document.addEventListener('m2k:lang', function () {
+    if (isTrack()) route();
+  });
+
+  route();
 })();

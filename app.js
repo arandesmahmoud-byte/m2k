@@ -251,6 +251,7 @@
   var step = STEP.CART;
   var errors = {};
   var doneMode = 'fallback';
+  var orderNumber = '';
   var submitting = false;
 
   function toast(msg) {
@@ -637,9 +638,11 @@
 
     if (doneMode === 'sent') {
       title = 'طلبك وصل';
-      text = 'استلمنا طلبك وهنتواصل معاك على نفس الرقم لتأكيد التوصيل والدفع.';
+      text = orderNumber
+        ? 'احتفظ برقم طلبك، وتقدر تتابع حالته في أي وقت.'
+        : 'استلمنا طلبك وهنتواصل معاك على نفس الرقم لتأكيد التوصيل والدفع.';
       hint = '';
-      actions = '<button type="button" class="btn btn-red btn-block" id="done-close">تم</button>';
+      actions = '<button type="button" class="btn btn-ghost-dark btn-block" id="done-close">تم</button>';
     } else if (doneMode === 'error') {
       title = 'الطلب مابعتش';
       text = 'حصلت مشكلة في الإرسال. ابعت الطلب على واتساب من الزرار اللي تحت وهنأكده معاك.';
@@ -660,7 +663,16 @@
         '<p class="done-title">' + title + '</p>' +
         '<p class="done-text">' + text + '</p>' +
         (hint ? '<p class="done-text done-hint">' + hint + '</p>' : '') +
-      '</div>';
+      '</div>' +
+      (doneMode === 'sent' && orderNumber
+        ? '<div class="ord-done">' +
+            '<p class="od-label">رقم طلبك</p>' +
+            '<p class="od-id" dir="ltr">' + esc(orderNumber) + '</p>' +
+            '<a class="btn btn-red btn-block" id="done-track" href="#/track?o=' +
+              encodeURIComponent(orderNumber) + '&p=' + encodeURIComponent(cleanPhone(customer.phone)) +
+              '">تابع طلبك</a>' +
+          '</div>'
+        : '');
     foot.hidden = false;
     foot.innerHTML = actions;
   }
@@ -695,8 +707,11 @@
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload)
     }).then(function (r) { return r.json(); })
-      .then(function (res) { return !!(res && res.ok === true); })
-      .catch(function () { return false; });
+      .then(function (res) {
+        if (res && res.ok === true) return { ok: true, id: String(res.id || '') };
+        return { ok: false };
+      })
+      .catch(function () { return { ok: false }; });
   }
 
   function render() {
@@ -708,6 +723,7 @@
       else countEl.setAttribute('hidden', '');
     }
     if (!cart.length && step !== STEP.DONE) step = STEP.CART;
+    body.classList.toggle('is-center', step === STEP.DONE && doneMode === 'sent' && !!orderNumber);
     if (step === STEP.CART) renderCartStep();
     else if (step === STEP.DETAILS) renderDetailsStep();
     else if (step === STEP.CONFIRM) renderConfirmStep();
@@ -758,9 +774,10 @@
         btn.setAttribute('aria-disabled', 'true');
         btn.setAttribute('aria-busy', 'true');
         if (btn.removeAttribute) btn.removeAttribute('href');
-        submitOrder(endpoint).then(function (ok) {
+        submitOrder(endpoint).then(function (res) {
           submitting = false;
-          doneMode = ok ? 'sent' : 'error';
+          doneMode = res && res.ok ? 'sent' : 'error';
+          orderNumber = res && res.ok ? res.id : '';
           step = STEP.DONE;
           render();
         });
@@ -782,6 +799,7 @@
       }
       if (btn.id === 'edit-details') { step = STEP.DETAILS; render(); body.scrollTop = 0; return; }
       if (btn.id === 'back-to-details') { step = STEP.DETAILS; render(); body.scrollTop = 0; return; }
+      if (btn.id === 'done-track') { closeCart(); return; }
       if (btn.id === 'done-close') { closeCart(); return; }
 
       var row = btn.closest('.cart-item');
@@ -1431,7 +1449,7 @@
     other: 'حصلت مشكلة. جرّب تاني.'
   };
 
-  var state = { mode: 'id', order: null, list: null, busy: false, err: '', note: '', confirmCancel: false, edit: false };
+  var state = { mode: 'id', order: null, list: null, busy: false, err: '', note: '', confirmCancel: false, edit: false, fromLink: false };
 
   function endpoint() { return String(window.M2K_ORDER_ENDPOINT || '').trim(); }
   function t(s) { return window.M2K ? window.M2K.t(s) : s; }
@@ -1789,6 +1807,21 @@
   /* ---------------- الراوت ---------------- */
   function isTrack() { return /^#\/track\b/.test(location.hash || ''); }
 
+  /* لينك جاهز من رسالة التأكيد: #/track?o=<رقم الطلب>&p=<الموبايل> */
+  function hashQuery() {
+    var h = location.hash || '';
+    var i = h.indexOf('?');
+    var out = {};
+    if (i < 0) return out;
+    h.slice(i + 1).split('&').forEach(function (kv) {
+      if (!kv) return;
+      var p = kv.split('=');
+      var k = decodeURIComponent(p[0] || '');
+      if (k) out[k] = decodeURIComponent((p[1] || '').replace(/\+/g, ' '));
+    });
+    return out;
+  }
+
   function show() {
     var home = document.getElementById('view-home');
     var cat = document.getElementById('view-cat');
@@ -1804,6 +1837,16 @@
 
   function route() {
     if (!show()) return;
+    var q = hashQuery();
+    if (q.o && !state.fromLink) {
+      state.fromLink = true;
+      state.mode = 'id';
+      state.typedId = q.o;
+      if (q.p) rememberPhone(cleanPhone(q.p));
+      render();
+      if (q.p) lookup();
+      return;
+    }
     render();
     var nav = document.getElementById('main-nav');
     if (nav) {

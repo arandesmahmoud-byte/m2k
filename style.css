@@ -428,3 +428,11 @@ body.cart-open{overflow:hidden}
 .strip-single .scard-body{padding:0;flex:1;min-width:0}
 .strip-single .scard-name{white-space:normal;font-size:15px}
 .strip-single .scard-price{font-size:15px;margin-top:4px}
+
+/* صور متحركة في كروت الأقسام (cross-fade) */
+.tile .tile-fade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s ease;z-index:1;pointer-events:none}
+.tile .tile-fade.on{opacity:1}
+.tile-bar{position:absolute;z-index:2}
+@media (prefers-reduced-motion: reduce){
+  .tile .tile-fade{transition:none}
+}

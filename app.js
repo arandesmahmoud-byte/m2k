@@ -904,9 +904,138 @@
       }).join('') + '</div></div></section>';
   }
 
+  /* ---------------- صور تتحرك في كروت الأقسام ---------------- */
+  var TILE_MS = 3500;
+  var tileObserver = null;
+
+  function reducedMotion() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (e) { return false; }
+  }
+
+  function categoryPhotos(cat) {
+    var prods = productsOf(cat);
+    var firsts = [], all = [];
+    prods.forEach(function (p) {
+      var ph = (p.photos || []).filter(Boolean);
+      ph.forEach(function (u) { if (all.indexOf(u) < 0) all.push(u); });
+      if (ph.length && firsts.indexOf(ph[0]) < 0) firsts.push(ph[0]);
+    });
+    /* كل منتج يبقى له صورة، ولو المنتجات قليلة نضيف باقي صورها */
+    var list = firsts.length >= 4 ? firsts.slice(0, 6)
+      : firsts.concat(all.filter(function (u) { return firsts.indexOf(u) < 0; })).slice(0, 6);
+    return list;
+  }
+
+  function startTileCycle(tile) {
+    if (tile._m2kStart) return;
+    var base = tile.querySelector('img');
+    if (!base) return;
+    var bar = tile.querySelector('.tile-bar');
+    var a = document.createElement('img'), b = document.createElement('img');
+    [a, b].forEach(function (l) {
+      l.className = 'tile-fade';
+      l.alt = '';
+      l.decoding = 'async';
+      l.setAttribute('aria-hidden', 'true');
+    });
+    if (bar) { tile.insertBefore(a, bar); tile.insertBefore(b, bar); }
+    else { tile.appendChild(a); tile.appendChild(b); }
+
+    var idx = 0, active = a, other = b, timer = null, running = false;
+
+    function list() { return tile._m2kPhotos || []; }
+    function preload(src) { if (!src) return; var im = new Image(); im.src = src; }
+    function paint(el, src, done) {
+      if (!src) return;
+      var fired = false;
+      var fire = function () {
+        if (fired) return;
+        fired = true;
+        el.onload = null; el.onerror = null;
+        done();
+      };
+      el.onload = fire;
+      el.onerror = fire;            /* صورة مش راضية تفتح: نكمل عادي ومش نعلّق الشريط */
+      el.src = src;
+      if (el.complete && el.naturalWidth) fire();
+      setTimeout(fire, 1500);       /* أمان: لو مفيش load ولا error */
+    }
+    function step() {
+      if (document.hidden) return;
+      var l = list();
+      if (l.length < 2) return;
+      idx = (idx + 1) % l.length;
+      var src = l[idx];
+      paint(other, src, function () {
+        other.classList.add('on');
+        active.classList.remove('on');
+        var t = active; active = other; other = t;
+        preload(l[(idx + 1) % l.length]);
+      });
+    }
+
+    tile._m2kStart = function () {
+      if (running) return;
+      var l = list();
+      if (l.length < 2) return;
+      if (!active.classList.contains('on') && !other.classList.contains('on')) {
+        paint(active, l[0], function () { active.classList.add('on'); });
+        preload(l[1]);
+      }
+      running = true;
+      timer = setInterval(step, TILE_MS);
+    };
+    tile._m2kStop = function () {
+      running = false;
+      if (timer) { clearInterval(timer); timer = null; }
+    };
+  }
+
+  function initTileSlides() {
+    var reduce = reducedMotion();
+    var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-cat-slug]'));
+    tiles.forEach(function (tile) {
+      var cat = SLUG_CAT[tile.getAttribute('data-cat-slug')];
+      if (!cat) return;
+      var photos = categoryPhotos(cat);
+      if (reduce || photos.length < 2) {
+        /* سيب الصورة التوضيحية زي ما هي */
+        tile._m2kPhotos = [];
+        if (tile._m2kStop) tile._m2kStop();
+        return;
+      }
+      tile._m2kPhotos = photos;
+      startTileCycle(tile);
+    });
+
+    if (!('IntersectionObserver' in window)) {
+      tiles.forEach(function (t) { if (t._m2kStart) t._m2kStart(); });
+      return;
+    }
+    if (!tileObserver) {
+      tileObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          var t = en.target;
+          if (!t._m2kStart) return;
+          if (en.isIntersecting) t._m2kStart(); else t._m2kStop();
+        });
+      }, { threshold: 0.25 });
+    }
+    tiles.forEach(function (t) { if (t._m2kStart) tileObserver.observe(t); });
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    Array.prototype.slice.call(document.querySelectorAll('[data-cat-slug]')).forEach(function (t) {
+      if (!t._m2kStart) return;
+      if (document.hidden) t._m2kStop();
+    });
+  });
+
   function renderHome() {
     fillTileCounts();
     renderNewStrip();
+    initTileSlides();
   }
 
   function renderCategory(slug) {

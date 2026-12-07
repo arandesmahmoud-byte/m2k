@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#ffffff">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <script>
   /* بنقرا اللغة والوضع قبل ما الصفحة تترسم عشان مفيش وميض */
   (function () {
@@ -13,6 +19,13 @@
       if (l === 'en' || l === 'ar') { d.setAttribute('data-lang', l); d.lang = l; d.dir = l === 'en' ? 'ltr' : 'rtl'; }
       var t = localStorage.getItem('m2k_theme_v1');
       if (t === 'dark' || t === 'light') { d.setAttribute('data-theme', t); }
+      /* لون شريط المتصفح يتبع الوضع الحالي */
+      var tc = document.querySelector('meta[name="theme-color"]');
+      var paint = function () {
+        if (tc) { tc.setAttribute('content', d.getAttribute('data-theme') === 'dark' ? '#0d0d0f' : '#ffffff'); }
+      };
+      paint();
+      try { new MutationObserver(paint).observe(d, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) {}
     } catch (e) {}
   })();
 </script>
@@ -25,7 +38,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -203,8 +216,8 @@
   /* رابط الـ Web app بتاع Google Apps Script — سيبه فاضي لحد ما يتنشر */
   window.M2K_ORDER_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxeN46YxKrE3yR1u4NR31Iw5zdXunF5uNSCw6Iq9fsHSpDR31Rsh7X-pyTtKPzvofRv/exec';
 </script>
-<script src="products.js?v=12"></script>
-<script src="i18n.js?v=1"></script>
-<script src="app.js?v=23"></script>
+<script src="products.js?v=13"></script>
+<script src="i18n.js?v=2"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

@@ -233,6 +233,72 @@
 
   function money(n) { return n + ' جنيه'; }
 
+  /* ---------------- shipping ---------------- */
+  /* السعر الحقيقي بيتحسب في السيرفر وقت الطلب. اللي هنا للعرض بس،
+     ولو السكربت مش راجع لأي سبب بنكمل بالأسعار الافتراضية دي. */
+  var FALLBACK_SHIPPING = {
+    cairo_giza: 80,
+    other: 150,
+    governorates: [
+      { name: 'القاهرة', band: 'cairo_giza' },
+      { name: 'الجيزة', band: 'cairo_giza' },
+      { name: 'الإسكندرية', band: 'other' },
+      { name: 'الدقهلية', band: 'other' },
+      { name: 'الشرقية', band: 'other' },
+      { name: 'القليوبية', band: 'other' },
+      { name: 'كفر الشيخ', band: 'other' },
+      { name: 'الغربية', band: 'other' },
+      { name: 'المنوفية', band: 'other' },
+      { name: 'البحيرة', band: 'other' },
+      { name: 'الإسماعيلية', band: 'other' },
+      { name: 'بورسعيد', band: 'other' },
+      { name: 'السويس', band: 'other' },
+      { name: 'دمياط', band: 'other' },
+      { name: 'شمال سيناء', band: 'other' },
+      { name: 'جنوب سيناء', band: 'other' },
+      { name: 'الفيوم', band: 'other' },
+      { name: 'بني سويف', band: 'other' },
+      { name: 'المنيا', band: 'other' },
+      { name: 'أسيوط', band: 'other' },
+      { name: 'سوهاج', band: 'other' },
+      { name: 'قنا', band: 'other' },
+      { name: 'الأقصر', band: 'other' },
+      { name: 'أسوان', band: 'other' },
+      { name: 'البحر الأحمر', band: 'other' },
+      { name: 'الوادي الجديد', band: 'other' },
+      { name: 'مطروح', band: 'other' }
+    ]
+  };
+
+  function shipData() {
+    var s = window.M2K_SHIPPING;
+    if (s && Array.isArray(s.governorates) && s.governorates.length) return s;
+    return FALLBACK_SHIPPING;
+  }
+  function govList() { return shipData().governorates || []; }
+  function govEntry(name) {
+    var list = govList();
+    for (var i = 0; i < list.length; i++) { if (list[i].name === name) return list[i]; }
+    return null;
+  }
+  function bandFee(band) {
+    var s = shipData();
+    return band === 'cairo_giza' ? s.cairo_giza : s.other;
+  }
+  function shipFeeFor(name) {
+    var g = govEntry(name);
+    if (!g) return null;
+    if (typeof g.fee === 'number') return g.fee;
+    return bandFee(g.band);
+  }
+  function currentShipFee() { return customer.gov ? shipFeeFor(customer.gov) : null; }
+  function grandTotal() {
+    var t = cartTotal();
+    var f = currentShipFee();
+    if (t === null || f === null) return null;
+    return t + f;
+  }
+
   function esc(v) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -289,7 +355,7 @@
     var e = {};
     if (!data.name || data.name.trim().length < 3) e.name = 'اكتب الاسم بالكامل.';
     if (!/^01[0125][0-9]{8}$/.test(cleanPhone(data.phone))) e.phone = 'اكتب رقم موبايل مصري صح: 11 رقم بيبدأ بـ 01.';
-    if (!data.city || data.city.trim().length < 2) e.city = 'اكتب المحافظة أو المدينة.';
+    if (!data.gov || !govEntry(data.gov)) e.gov = 'اختار المحافظة عشان نحسب الشحن.';
     if (!data.address || data.address.trim().length < 10) e.address = 'اكتب العنوان بالتفصيل: الشارع ورقم العمارة.';
     return e;
   }
@@ -310,10 +376,14 @@
   function buildMessage() {
     var lines = ['السلام عليكم، عايز أطلب من M2K:'].concat(orderLines());
     var total = cartTotal();
-    lines.push(total === null ? 'الإجمالي بيتحدد على واتساب.' : 'الإجمالي: ' + money(total));
+    var fee = currentShipFee();
+    var grand = grandTotal();
+    lines.push('المنتجات: ' + (total === null ? 'بيتحدد على واتساب' : money(total)));
+    lines.push('الشحن (' + (customer.gov || 'لسه مش متحدد') + '): ' + (fee === null ? 'بيتحدد' : money(fee)));
+    lines.push('الإجمالي: ' + (grand === null ? 'بيتحدد على واتساب' : money(grand)));
     lines.push('الاسم: ' + (customer.name || '').trim());
     lines.push('الموبايل: ' + cleanPhone(customer.phone));
-    lines.push('المحافظة/المدينة: ' + (customer.city || '').trim());
+    lines.push('المحافظة: ' + (customer.gov || '').trim());
     lines.push('العنوان: ' + (customer.address || '').trim());
     if (customer.notes && customer.notes.trim()) lines.push('ملاحظات: ' + customer.notes.trim());
     lines.push('الدفع والتوصيل بيتأكدوا على واتساب.');
@@ -369,7 +439,7 @@
     foot.hidden = false;
     foot.innerHTML =
       '<p class="cart-total"><span>الإجمالي</span> <span>' + (total === null ? 'بيتحدد على واتساب' : money(total)) + '</span></p>' +
-      '<p class="cart-note">الدفع والتوصيل بيتأكدوا بعد ما تبعت الطلب.</p>' +
+      '<p class="cart-note">الشحن بيتحسب بعد ما تختار المحافظة في الخطوة الجاية.</p>' +
       '<button type="button" class="btn btn-red btn-block" id="to-details">كمّل الطلب</button>';
   }
 
@@ -390,6 +460,30 @@
     '</div>';
   }
 
+  function zoneBtn(zone, label) {
+    var on = customer.zone === zone;
+    return '<button type="button" class="zone' + (on ? ' is-on' : '') + '" data-zone="' + zone + '">' +
+      '<span class="zone-name">' + label + '</span>' +
+      '<span class="zone-fee">الشحن ' + bandFee(zone) + ' جنيه</span>' +
+    '</button>';
+  }
+
+  function govOptions() {
+    var zone = customer.zone;
+    var list = govList().filter(function (g) { return !zone || g.band === zone; });
+    var html = '<option value="">اختار المحافظة</option>';
+    list.forEach(function (g) {
+      html += '<option value="' + esc(g.name) + '"' + (customer.gov === g.name ? ' selected' : '') + '>' + esc(g.name) + '</option>';
+    });
+    return html;
+  }
+
+  function shipLineText() {
+    if (!customer.gov) return 'اختار المحافظة عشان نعرف سعر الشحن.';
+    var fee = shipFeeFor(customer.gov);
+    return 'الشحن لـ ' + customer.gov + ': ' + (fee === null ? 'بيتحدد' : fee + ' جنيه');
+  }
+
   function renderDetailsStep() {
     body.innerHTML =
       '<form id="details-form" class="form" novalidate>' +
@@ -397,11 +491,44 @@
         '<p class="form-intro">بيانات التوصيل</p>' +
         field('name', 'الاسم بالكامل', 'text', customer.name, errors.name, 'مثال: أحمد محمد', 'autocomplete="name"') +
         field('phone', 'رقم الموبايل', 'tel', customer.phone, errors.phone, '01xxxxxxxxx', 'inputmode="numeric" autocomplete="tel"') +
-        field('city', 'المحافظة / المدينة', 'text', customer.city, errors.city, 'مثال: القاهرة - مدينة نصر', 'autocomplete="address-level2"') +
+        '<div class="field' + (errors.gov ? ' is-invalid' : '') + '">' +
+          '<label>انت فين؟</label>' +
+          '<div class="zones">' +
+            zoneBtn('cairo_giza', 'القاهرة أو الجيزة') +
+            zoneBtn('other', 'محافظة تانية') +
+          '</div>' +
+          '<select id="f-gov" name="gov" class="gov-select">' + govOptions() + '</select>' +
+          '<p class="ship-line">' + shipLineText() + '</p>' +
+          (errors.gov ? '<p class="field-error">' + esc(errors.gov) + '</p>' : '') +
+        '</div>' +
         fieldArea('address', 'العنوان بالتفصيل', customer.address, errors.address, 'الشارع، رقم العمارة، الدور، علامة مميزة') +
         fieldArea('notes', 'ملاحظات (اختياري)', customer.notes, null, 'أي حاجة تحب تقولها عن الطلب') +
         '<p class="form-note">بياناتك بتستخدم بس لتوصيل الطلب.</p>' +
       '</form>';
+    Array.prototype.forEach.call(body.querySelectorAll('[data-zone]'), function (b) {
+      b.onclick = function () {
+        var zone = b.getAttribute('data-zone');
+        customer.zone = zone;
+        var list = govList().filter(function (g) { return g.band === zone; });
+        if (!list.length) return;
+        var keep = govEntry(customer.gov);
+        customer.gov = (keep && keep.band === zone) ? keep.name : '';
+        errors = {};
+        writeJSON(CUST_KEY, customer);
+        renderDetailsStep();
+      };
+    });
+    var govSel = body.querySelector('#f-gov');
+    if (govSel) {
+      govSel.onchange = function () {
+        customer.gov = govSel.value;
+        var g = govEntry(customer.gov);
+        customer.zone = g ? g.band : customer.zone;
+        if (errors.gov) delete errors.gov;
+        writeJSON(CUST_KEY, customer);
+        renderDetailsStep();
+      };
+    }
     foot.hidden = false;
     foot.innerHTML =
       '<button type="button" class="btn btn-ghost-dark btn-block" id="back-to-cart">رجوع للسلة</button>' +
@@ -418,15 +545,19 @@
       '</div>';
     }).join('');
     var total = cartTotal();
+    var fee = currentShipFee();
+    var grand = grandTotal();
     body.innerHTML =
       '<div class="sum-block">' + rows +
-        '<div class="sum-row sum-total"><span>الإجمالي</span><span>' + (total === null ? 'بيتحدد على واتساب' : money(total)) + '</span></div>' +
+        '<div class="sum-row"><span>المنتجات</span><span>' + (total === null ? 'بيتحدد على واتساب' : money(total)) + '</span></div>' +
+        '<div class="sum-row"><span>الشحن' + (customer.gov ? ' — ' + esc(customer.gov) : '') + '</span><span>' + (fee === null ? 'بيتحدد' : money(fee)) + '</span></div>' +
+        '<div class="sum-row sum-total"><span>الإجمالي</span><span>' + (grand === null ? 'بيتحدد على واتساب' : money(grand)) + '</span></div>' +
       '</div>' +
       '<div class="sum-block">' +
         '<p class="sum-title">التوصيل</p>' +
         '<p class="sum-line">' + esc((customer.name || '').trim()) + '</p>' +
         '<p class="sum-line"><bdi>' + esc(cleanPhone(customer.phone)) + '</bdi></p>' +
-        '<p class="sum-line">' + esc((customer.city || '').trim()) + '</p>' +
+        '<p class="sum-line">' + esc((customer.gov || '').trim()) + '</p>' +
         '<p class="sum-line">' + esc((customer.address || '').trim()) + '</p>' +
         (customer.notes && customer.notes.trim() ? '<p class="sum-line sum-note">ملاحظات: ' + esc(customer.notes.trim()) + '</p>' : '') +
         '<button type="button" class="link-btn" id="edit-details">تعديل البيانات</button>' +
@@ -480,10 +611,12 @@
       hp: (document.getElementById('f-hp') || {}).value || '',
       name: (customer.name || '').trim(),
       phone: cleanPhone(customer.phone),
-      city: (customer.city || '').trim(),
+      gov: customer.gov || '',
+      city: customer.gov || '',
       address: (customer.address || '').trim(),
       notes: (customer.notes || '').trim(),
       total: cartTotal(),
+      shipping: currentShipFee(),
       items: cart.map(function (it) {
         var p = PRODUCTS[it.id] || {};
         return {
@@ -530,7 +663,8 @@
     customer = {
       name: get('name'),
       phone: get('phone'),
-      city: get('city'),
+      gov: customer.gov || '',
+      zone: customer.zone || '',
       address: get('address'),
       notes: get('notes')
     };

@@ -76,6 +76,9 @@ window.M2K_PRODUCTS = {
       });
     }
     if (cats.length) window.M2K_CATEGORIES = cats;
+    if (data.shipping && Array.isArray(data.shipping.governorates) && data.shipping.governorates.length) {
+      window.M2K_SHIPPING = data.shipping;
+    }
 
     window.M2K_PRODUCTS = map;
     window.M2K_CATALOG = list;

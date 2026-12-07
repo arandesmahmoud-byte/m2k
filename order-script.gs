@@ -12,7 +12,7 @@
  *     وأي محافظة بسعر خاص لو حبيت. العميل بيختار محافظته في الطلب،
  *     والشحن بيتحسب في السيرفر (مش من المتصفح) وبيتسجل مع الطلب.
  *
- *  علامة النسخة: M2K-SHIP-V2
+ *  علامة النسخة: M2K-DEDUPE-V3
  *
  * طريقة النشر (مرة واحدة):
  *  1) الصق الكود كله مكان القديم في Apps Script.
@@ -82,6 +82,7 @@ var MAX_ITEMS = 20;
 var MAX_PER_PHONE_PER_HOUR = 3;
 var MAX_PER_HOUR = 20;
 var MIN_FILL_MS = 2500;
+var DEDUPE_TTL_SEC = 900; /* 15 دقيقة: نفس الطلب في الفترة دي ميتكتبش مرتين */
 var PRODUCTS_CACHE_SEC = 60;
 
 /* صور المنتجات المرفوعة من اللوحة */
@@ -127,13 +128,30 @@ function doPost(e) {
     var problem = validate(order, ship);
     if (problem) return json({ ok: false, error: problem });
 
-    if (rateLimited(order.phone)) return json({ ok: false, error: 'rate_limited' });
-
     order.shipping = shipFee_(ship, order.gov);
-    var orderId = appendRow(order);
-    sendMail(order, orderId);
 
-    return json({ ok: true, id: orderId, gov: order.gov, shipping: order.shipping });
+    /* نفس الطلب لو اتبعت تاني (دوسة زيادة أو إعادة إرسال) ميتكتبش مرتين */
+    var dupKey = dedupeKey_(order);
+    var cache = CacheService.getScriptCache();
+    var lock = LockService.getScriptLock();
+    var locked = false;
+    try { locked = lock.tryLock(10000); } catch (lockErr) { locked = false; }
+    try {
+      var seenId = cache.get(dupKey);
+      if (seenId) return json({ ok: true, id: seenId, gov: order.gov, shipping: order.shipping });
+
+      if (rateLimited(order.phone)) return json({ ok: false, error: 'rate_limited' });
+
+      var orderId = appendRow(order);
+      cache.put(dupKey, String(orderId), DEDUPE_TTL_SEC);
+
+      /* الإيميل لو فشل، الطلب خلاص اتسجل في الشيت: منرجّعش فشل للعميل */
+      try { sendMail(order, orderId); } catch (mailErr) { console.error('m2k mail_failed ' + orderId + ' :: ' + mailErr); }
+
+      return json({ ok: true, id: orderId, gov: order.gov, shipping: order.shipping });
+    } finally {
+      if (locked) { try { lock.releaseLock(); } catch (unlockErr) {} }
+    }
   } catch (err) {
     return json({ ok: false, error: String(err) });
   }
@@ -194,6 +212,17 @@ function resolveGov_(o) {
     }
   }
   return '';
+}
+
+/* بصمة الطلب: نفس الموبايل + نفس المنتجات + نفس الإجمالي = نفس الطلب */
+function dedupeKey_(o) {
+  var items = (o.items || []).map(function (it) {
+    return [it.id, it.colour || '', it.size || '', it.qty || 0].join('|');
+  }).sort().join(';');
+  var raw = [String(o.phone || ''), items, String(o.total == null ? '' : o.total)].join('||');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw);
+  var hex = digest.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  return 'o:' + hex.slice(0, 40);
 }
 
 function rateLimited(phone) {

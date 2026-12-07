@@ -112,10 +112,30 @@
     return [A + ' - ' + B];
   }
 
+  /* مقاس واحد بس: m / L / Xl / 2xl -> M / L / XL / 2XL، والأرقام زي 42 بتفضل زي ما هي */
+  function normSize(v) {
+    var s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (/^[0-9]{1,3}$/.test(s)) return s;
+    if (/^[a-z]{1,4}$/i.test(s)) return s.toUpperCase();
+    if (/^[0-9]{1,2} ?[a-z]{1,3}$/i.test(s)) return s.toUpperCase();
+    return s;
+  }
+
+  /* "m and L and Xl" / "L XL" / "31 32 33" -> مقاسات منفصلة لو كل كلمة مقاس لوحدها */
+  function splitSizesBySpace(s) {
+    var parts = s.split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return null;
+    var allSizes = parts.every(function (x) { return /^(?:[0-9]{1,3}|[0-9]{0,2}[a-z]{1,3})$/i.test(x); });
+    return allSizes ? parts : null;
+  }
+
   /* "من 31 الي 36" / "31-36" / "m to 2xl" -> مقاسات منفصلة، وأي نص تاني بيفضل زي ما هو */
   function splitSizes(entry) {
     var s = String(entry == null ? '' : entry).trim();
     if (!s) return [];
+    /* "and" و "&" بيفصلوا مقاسات زي الفاصلة */
+    s = s.replace(/&/g, ',').replace(/\s+and\s+/gi, ',');
     if (/[,،\/|\n]/.test(s)) {
       var parts = [];
       s.split(/[,،\/|\n]+/).forEach(function (part) {
@@ -129,13 +149,22 @@
     if (m) return rangeBetween(m[1], m[2]);
     m = /^(.+?)\s*[-–—]\s*(.+)$/.exec(s);
     if (m) return rangeBetween(m[1], m[2]);
+    var bySpace = splitSizesBySpace(s);
+    if (bySpace) return bySpace;
     return [s];
   }
 
   function sizeList(raw) {
-    var out = [];
+    var out = [], seen = {};
     (Array.isArray(raw) ? raw : []).forEach(function (entry) {
-      splitSizes(entry).forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+      splitSizes(entry).forEach(function (s) {
+        var v = normSize(s);
+        if (!v) return;
+        var k = v.toLowerCase();
+        if (seen[k]) return;
+        seen[k] = 1;
+        out.push(v);
+      });
     });
     return out;
   }

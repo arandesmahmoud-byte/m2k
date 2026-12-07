@@ -890,7 +890,7 @@
     host.hidden = false;
     host.innerHTML = '<section class="section strip-sec"><div class="wrap">' +
       '<h2 class="sec-title"><span>وصل حديثًا</span></h2>' +
-      '<div class="strip">' + newest.map(function (p) {
+      '<div class="strip' + (newest.length === 1 ? ' strip-single' : '') + '">' + newest.map(function (p) {
         var photo = (p.photos || [])[0] || '';
         var slug = SLUGS[p.category] || '';
         var href = slug ? '#/c/' + slug : '#categories';
@@ -915,6 +915,7 @@
     var cat = SLUG_CAT[slug];
     var list = currentList();
     if (!cat) {
+      document.title = 'القسم مش موجود | M2K';
       host.innerHTML = '<section class="section"><div class="wrap cat-page">' +
         '<nav class="crumbs"><a href="#/">الرئيسية</a><span class="crumb-sep">›</span><span>قسم مش موجود</span></nav>' +
         '<h1 class="cat-title">القسم ده مش موجود</h1>' +
@@ -960,7 +961,7 @@
       if (home) home.hidden = true;
       if (catView) catView.hidden = false;
       renderCategory(slug);
-      document.title = (SLUG_CAT[slug] || 'قسم') + ' | M2K';
+      document.title = SLUG_CAT[slug] ? (SLUG_CAT[slug] + ' | M2K') : 'القسم مش موجود | M2K';
     } else {
       currentRoute = 'home';
       if (catView) { catView.hidden = true; catView.innerHTML = ''; }
@@ -975,6 +976,18 @@
   }
 
   window.addEventListener('hashchange', route);
+
+  /* لو الصفحة رجعت من الـ back-forward cache أو السلة اتغيرت من تاب تاني */
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    cart = readJSON(CART_KEY, []);
+    PRODUCTS = window.M2K_PRODUCTS || {};
+    route();
+    render();
+  });
+  window.addEventListener('storage', function (e) {
+    if (e && e.key === CART_KEY) { cart = readJSON(CART_KEY, []); render(); }
+  });
 
   document.addEventListener('m2k:products', function () {
     PRODUCTS = window.M2K_PRODUCTS || {};

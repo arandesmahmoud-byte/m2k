@@ -419,3 +419,12 @@ body.cart-open{overflow:hidden}
 @media (min-width:1100px){
   .cat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* كارت واحد في شريط الوصل حديثًا: صف عريض بدل خانة فاضية جنبه */
+.strip-single{display:grid;grid-template-columns:1fr}
+.strip-single .scard{display:flex;align-items:center;gap:14px;padding:10px}
+.strip-single .scard-media{flex:0 0 42%;max-width:170px}
+.strip-single .scard-media img{aspect-ratio:1/1}
+.strip-single .scard-body{padding:0;flex:1;min-width:0}
+.strip-single .scard-name{white-space:normal;font-size:15px}
+.strip-single .scard-price{font-size:15px;margin-top:4px}

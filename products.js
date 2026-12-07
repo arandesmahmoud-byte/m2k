@@ -1,6 +1,6 @@
 /*
   M2K product data.
-  المنتجات بقت بتتقرأ من تاب Products في الشيت (عن طريق السكربت).
+  المنتجات والأقسام بقوا بيتقروا من تاب Products وتاب "الأقسام" في الشيت (عن طريق السكربت).
   لو الرابط مش شغال لأي سبب، الكارت القديم ده هو اللي بيفضل ظاهر — عشان الصفحة متبوظش أبدًا.
 */
 window.M2K_PRODUCTS = {
@@ -62,6 +62,21 @@ window.M2K_PRODUCTS = {
       map[item.id] = item;
       list.push(item);
     });
+    var cats = [];
+    if (Array.isArray(data.categories)) {
+      data.categories.forEach(function (c) {
+        if (!c || !c.id || !c.name) return;
+        cats.push({
+          id: String(c.id),
+          name: String(c.name),
+          image: c.image || '',
+          sort: typeof c.sort === 'number' ? c.sort : 0,
+          visible: c.visible !== false
+        });
+      });
+    }
+    if (cats.length) window.M2K_CATEGORIES = cats;
+
     window.M2K_PRODUCTS = map;
     window.M2K_CATALOG = list;
     ready();

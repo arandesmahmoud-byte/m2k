@@ -687,16 +687,53 @@
 
 
   /* ---------------- الأقسام والراوتنج ---------------- */
-  var CAT_ORDER = ['سويت شيرت', 'جواكت', 'كوتشات وأحذية', 'بنطالون مالتون', 'بنطالون جينس'];
-  var SLUGS = {
-    'سويت شيرت': 'sweatshirt',
-    'جواكت': 'jackets',
-    'كوتشات وأحذية': 'shoes',
-    'بنطالون مالتون': 'pants',
-    'بنطالون جينس': 'jeans'
-  };
-  var SLUG_CAT = {};
-  CAT_ORDER.forEach(function (c) { SLUG_CAT[SLUGS[c]] = c; SLUG_CAT[c] = c; });
+  /* الأقسام بقت جاية من تاب "الأقسام" في الشيت. دي نسخة احتياطية لو الفيد مش راضي يجيبها. */
+  var FALLBACK_CATS = [
+    { id: 'sweatshirt', name: 'سويت شيرت', image: 'sweatshirt.jpg', visible: true },
+    { id: 'jackets', name: 'جواكت', image: 'jacket.jpg', visible: true },
+    { id: 'shoes', name: 'كوتشات وأحذية', image: 'shoes.jpg', visible: true },
+    { id: 'pants', name: 'بنطالون مالتون', image: 'pants.jpg', visible: true },
+    { id: 'jeans', name: 'بنطالون جينس', image: 'jeans-pistachio-2.jpg', visible: true }
+  ];
+  function catList() {
+    var list = (Array.isArray(window.M2K_CATEGORIES) ? window.M2K_CATEGORIES : []).filter(function (c) {
+      return c && c.id && c.name;
+    });
+    return list.length ? list : FALLBACK_CATS;
+  }
+  function catBySlug(slug) {
+    var found = null;
+    catList().forEach(function (c) { if (c.id === slug) found = c; });
+    return found;
+  }
+  function slugForName(name) {
+    var slug = '';
+    catList().forEach(function (c) { if (c.name === name) slug = c.id; });
+    return slug;
+  }
+
+  /* كروت الأقسام بتتبني من نفس القايمة — قسم جديد أو مخفي بيتغير هنا على طول */
+  function renderTiles() {
+    var host = document.querySelector('.tiles');
+    if (!host) return;
+    var cats = catList().filter(function (c) { return c.visible !== false; });
+    if (!cats.length) return; /* نسيب الخمسة اللي في الـ HTML زي ما هم */
+    host.innerHTML = cats.map(function (c) {
+      var img = c.image
+        ? '<img src="' + esc(c.image) + '" alt="' + esc(c.name) + '" loading="lazy">'
+        : '<span class="tile-blank" aria-hidden="true"></span>';
+      return '<a class="tile" href="#/c/' + esc(c.id) + '" data-cat-slug="' + esc(c.id) + '">' + img +
+        '<span class="tile-bar"><span class="tile-name">' + esc(c.name) + '</span>' +
+        '<span class="tile-count"></span><span class="tile-arw">←</span></span></a>';
+    }).join('');
+
+    /* لينكات القسم اللي في الهيدر والفوتر: لو القسم اتشال أو اتخفي ترجع لكل الأقسام */
+    var jeans = catBySlug('jeans');
+    Array.prototype.slice.call(document.querySelectorAll('[data-nav-cat]')).forEach(function (a) {
+      if (jeans && jeans.visible !== false) { a.href = '#/c/jeans'; a.textContent = jeans.name; }
+      else { a.href = '#categories'; a.textContent = 'كل الأقسام'; }
+    });
+  }
 
   function waLink(text) {
     return 'https://wa.me/' + WA_PHONE + '?text=' + encodeURIComponent(text);
@@ -872,10 +909,10 @@
   function fillTileCounts() {
     Array.prototype.slice.call(document.querySelectorAll('[data-cat-slug]')).forEach(function (tile) {
       var slug = tile.getAttribute('data-cat-slug');
-      var cat = SLUG_CAT[slug];
+      var cat = catBySlug(slug);
       var el = tile.querySelector('.tile-count');
       if (!el || !cat) return;
-      var n = productsOf(cat).length;
+      var n = productsOf(cat.name).length;
       el.textContent = n ? countText(n) : 'قريبًا';
       el.classList.toggle('is-empty', !n);
     });
@@ -892,7 +929,7 @@
       '<h2 class="sec-title"><span>وصل حديثًا</span></h2>' +
       '<div class="strip' + (newest.length === 1 ? ' strip-single' : '') + '">' + newest.map(function (p) {
         var photo = (p.photos || [])[0] || '';
-        var slug = SLUGS[p.category] || '';
+        var slug = slugForName(p.category);
         var href = slug ? '#/c/' + slug : '#categories';
         return '<a class="scard" href="' + href + '">' +
           '<span class="scard-media">' + (photo
@@ -996,9 +1033,9 @@
     var reduce = reducedMotion();
     var tiles = Array.prototype.slice.call(document.querySelectorAll('[data-cat-slug]'));
     tiles.forEach(function (tile) {
-      var cat = SLUG_CAT[tile.getAttribute('data-cat-slug')];
+      var cat = catBySlug(tile.getAttribute('data-cat-slug'));
       if (!cat) return;
-      var photos = categoryPhotos(cat);
+      var photos = categoryPhotos(cat.name);
       if (reduce || photos.length < 2) {
         /* سيب الصورة التوضيحية زي ما هي */
         tile._m2kPhotos = [];
@@ -1033,6 +1070,7 @@
   });
 
   function renderHome() {
+    renderTiles();
     fillTileCounts();
     renderNewStrip();
     initTileSlides();
@@ -1041,7 +1079,8 @@
   function renderCategory(slug) {
     var host = document.getElementById('view-cat');
     if (!host) return;
-    var cat = SLUG_CAT[slug];
+    var catObj = catBySlug(slug);
+    var cat = catObj ? catObj.name : null;
     var list = currentList();
     if (!cat) {
       document.title = 'القسم مش موجود | M2K';
@@ -1090,7 +1129,8 @@
       if (home) home.hidden = true;
       if (catView) catView.hidden = false;
       renderCategory(slug);
-      document.title = SLUG_CAT[slug] ? (SLUG_CAT[slug] + ' | M2K') : 'القسم مش موجود | M2K';
+      var rc = catBySlug(slug);
+      document.title = rc ? (rc.name + ' | M2K') : 'القسم مش موجود | M2K';
     } else {
       currentRoute = 'home';
       if (catView) { catView.hidden = true; catView.innerHTML = ''; }

@@ -436,3 +436,6 @@ body.cart-open{overflow:hidden}
 @media (prefers-reduced-motion: reduce){
   .tile .tile-fade{transition:none}
 }
+
+/* قسم من غير صورة: بلوك رمادي زي لون الكارت بدل أيقونة صورة مكسورة */
+.tile .tile-blank{display:block;width:100%;aspect-ratio:3/4;background:#e9e9ec}

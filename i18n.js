@@ -45,6 +45,9 @@
     'بنطالون جينس': 'Jeans',
 
     /* الهيرو */
+    'ستايل الشارع': 'Street style',
+    'بلمسة مصرية.': 'with an Egyptian edge.',
+    'تسوّق الكوليكشن': 'Shop the collection',
     'M2K · ملابس رجالي': 'M2K · Men\u2019s clothing',
     'البس': 'Wear',
     'ستايلك.': 'your style.',

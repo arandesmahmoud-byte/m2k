@@ -12,7 +12,7 @@
  *     وأي محافظة بسعر خاص لو حبيت. العميل بيختار محافظته في الطلب،
  *     والشحن بيتحسب في السيرفر (مش من المتصفح) وبيتسجل مع الطلب.
  *
- *  علامة النسخة: M2K-SHIP-V1
+ *  علامة النسخة: M2K-SHIP-V2
  *
  * طريقة النشر (مرة واحدة):
  *  1) الصق الكود كله مكان القديم في Apps Script.
@@ -187,11 +187,10 @@ function resolveGov_(o) {
   i = govIndex(o.city);
   if (i >= 0) return GOVS[i].n;
   /* نسخة قديمة من الموقع بتبعت المدينة نص حر زي "القاهرة - مدينة نصر" */
-  var c = String(o.city || '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/\s+/g, '');
+  var c = govKey_(o.city);
   if (c) {
     for (var j = 0; j < GOVS.length; j++) {
-      var g = GOVS[j].n.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي');
-      if (c.indexOf(g) >= 0) return GOVS[j].n;
+      if (c.indexOf(govKey_(GOVS[j].n)) >= 0) return GOVS[j].n;
     }
   }
   return '';
@@ -930,9 +929,9 @@ function readShipping_() {
   var v = sh.getRange(2, 1, last - 1, 3).getValues();
   for (var i = 0; i < v.length; i++) {
     var key = str(v[i][0], 60);
-    var price = numOrNull(v[i][2]);
+    var price = shipPrice_(v[i][2]);
     if (!key) continue;
-    if (price === null || price < 0) continue;
+    if (price === null) continue; /* خانة فاضية أو رقم مش مظبوط = نرجع لسعر الشريحة */
     if (key === 'cairo_giza' || key === 'other') out.bands[key] = price;
     else if (govIndex(key) >= 0) out.overrides[key] = price;
     else continue;
@@ -942,14 +941,19 @@ function readShipping_() {
 }
 
 /* مقارنة أسماء المحافظات بتتجاهل الهمزات والياء والتشكيل */
-function govIndex(name) {
-  var s = String(name == null ? '' : name)
+/* اسم المحافظة بيتقارن من غير مسافات ومن غير همزات: "كفر الشيخ" = "كفرالشيخ" */
+function govKey_(v) {
+  return String(v == null ? '' : v)
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْـ]/g, '')
-    .replace(/\s+/g, '').trim();
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function govIndex(name) {
+  var s = govKey_(name);
   if (!s) return -1;
   for (var i = 0; i < GOVS.length; i++) {
-    var g = GOVS[i].n.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي');
-    if (g === s) return i;
+    if (govKey_(GOVS[i].n) === s) return i;
   }
   return -1;
 }
@@ -963,13 +967,17 @@ function shipPrice_(v) {
   return n;
 }
 
+/* أي محافظة معروفة لازم يطلع لها سعر: السعر الخاص، وإلا سعر الشريحة، وإلا الافتراضي.
+   مفيش محافظة بتطلع من غير سعر أبدًا. */
 function shipFee_(ship, gov) {
   var i = govIndex(gov);
   if (i < 0) return null;
   var g = GOVS[i];
-  if (ship && ship.overrides && typeof ship.overrides[g.n] === 'number') return ship.overrides[g.n];
-  var fee = ship && ship.bands ? ship.bands[g.b] : SHIP_DEFAULT[g.b];
-  return typeof fee === 'number' ? fee : SHIP_DEFAULT[g.b];
+  var over = ship && ship.overrides ? ship.overrides[g.n] : null;
+  if (typeof over === 'number' && isFinite(over) && over >= 0) return over;
+  var fee = ship && ship.bands ? ship.bands[g.b] : null;
+  if (typeof fee !== 'number' || !isFinite(fee) || fee < 0) fee = SHIP_DEFAULT[g.b];
+  return fee;
 }
 
 function shippingPublic_() {

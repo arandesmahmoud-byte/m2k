@@ -292,9 +292,8 @@ section[id]{scroll-margin-top:88px}
 /* ---------- كارت المنتج ---------- */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .cat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.gcard{
-  background:var(--card-bg);border:1px solid var(--card-line);border-radius:var(--radius);
-  color:var(--card-fg);
+/* كارت المنتج وكروت شريط "وصل حديثًا": بيمشوا على لون الكارت مش لون الصفحة */
+.gcard,.scard{
   /* جوه الكارت بنعيد تعريف نفس المتغيرات بقيم الكارت، فالنص والسعر
      وخانة اللون وأزرار المقاس كلهم يمشوا مع لون الكارت نفسه */
   --fg:var(--card-fg);
@@ -317,6 +316,10 @@ section[id]{scroll-margin-top:88px}
   --accent-text:#5b7800;
   --accent-line:rgba(150,190,0,.45);
   --brand-red:#c9182a;
+}
+.gcard{
+  background:var(--card-bg);border:1px solid var(--card-line);border-radius:var(--radius);
+  color:var(--card-fg);
   display:flex;flex-direction:column;overflow:hidden;
   transition:border-color .18s;
 }
@@ -388,7 +391,7 @@ section[id]{scroll-margin-top:88px}
 /* ---------- وصل حديثًا ---------- */
 .strip-sec{padding-top:0}
 .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-.scard{display:block;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;transition:border-color .18s}
+.scard{display:block;background:var(--card-bg);border:1px solid var(--card-line);color:var(--card-fg);border-radius:var(--radius);overflow:hidden;transition:border-color .18s}
 .scard:hover{border-color:var(--line-2)}
 .scard-media{display:block;background:var(--media-bg-2)}
 .scard-media img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}

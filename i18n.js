@@ -95,6 +95,8 @@
     'كوتشات وأحذية': 'Shoes & sneakers',
     'بنطالون مالتون': 'Pants',
     'بنطالون جينس': 'Jeans',
+    'راوند': 'Round neck',
+    'كاب': 'Cap',
 
     /* الهيرو */
     'ستايل الشارع': 'Street style',
@@ -248,7 +250,9 @@
     jackets: 'Jackets',
     shoes: 'Shoes & sneakers',
     pants: 'Pants',
-    jeans: 'Jeans'
+    jeans: 'Jeans',
+    cap: 'Cap',
+    cmxev2rkv: 'Round neck'
   };
 
   /* أسماء المنتجات الحالية بالإنجليزي (المفتاح = الاسم العربي في الشيت).

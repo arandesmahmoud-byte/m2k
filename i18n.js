@@ -229,6 +229,7 @@
     'الرئيسية': 'Home',
     'قسم مش موجود': 'Category not found',
     'القسم ده مش موجود': 'This category does not exist',
+    'المنتج ده مش موجود': 'This product is not available',
     'يمكن اللينك قديم أو اسم القسم اتغير.': 'The link may be old, or the category name changed.',
     'رجّعني للرئيسية': 'Back to home',
     'بنجهّز المنتجات…': 'Loading products\u2026',

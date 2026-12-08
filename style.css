@@ -838,7 +838,8 @@ body.cart-open{overflow:hidden}
   .g-opt{margin-top:6px}
   .g-opt .option-label{font-size:10.5px}
   .g-opt .swatches{gap:6px;margin-top:5px}
-  .g-opt .swatch{width:20px;height:20px}
+  .g-opt .swatch{width:22px;height:22px;position:relative}
+  .g-opt .swatch::after{content:'';position:absolute;inset:-7px;border-radius:50%}
   .g-opt .sizes{gap:4px;margin-top:5px}
   .g-opt .size{min-width:32px;padding:6px 5px;font-size:11.5px}
   .gcard .buy-row{padding-top:10px}

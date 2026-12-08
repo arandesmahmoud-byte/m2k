@@ -773,3 +773,6 @@ body.cart-open{overflow:hidden}
 :root[data-theme="dark"] .ord-badge.s-cancelled{color:#f87171}
 :root[data-theme="dark"] .track-err{color:#fca5a5}
 :root[data-theme="dark"] .track-canceled b{color:#f87171}
+
+/* هيرو الموبايل: الصورة بتتقص من النص، فالتركيز على الموديل */
+@media (max-width:640px){.hero-img{object-position:58% 38%}}

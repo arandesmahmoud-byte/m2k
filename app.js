@@ -15,7 +15,7 @@
     ['فستقي', '#93c572'], ['فسدقي', '#93c572'], ['فسدقى', '#93c572'], ['بستاج', '#a8c98a'], ['مينت', '#a7e0c0'],
     ['دنيم ازرق', '#3b5f8a'], ['ازرق فاتح', '#6fa8dc'], ['ازرق غامق', '#173f6b'], ['ازرق', '#1e5aa8'],
     ['كحلي', '#1b2a4a'], ['بيج', '#e3d5b8'], ['كريمي', '#f2e8d5'], ['اوف وايت', '#f4f1e8'],
-    ['ابيض', '#ffffff'], ['اسود', '#111111'], ['رمادي فاتح', '#c9c9c9'], ['رمادي', '#8a8a8a'],
+    ['ابيض', '#ffffff'], ['تبيض', '#ffffff'], ['اسود', '#111111'], ['رمادي فاتح', '#c9c9c9'], ['رمادي', '#8a8a8a'],
     ['جرافيت', '#4a4a4a'], ['بني غامق', '#4a3220'], ['بني', '#6b4a2f'], ['كستنائي', '#7b3f2a'],
     ['نبيتي', '#7a1f2b'], ['خمري', '#7a1f2b'], ['احمر', '#c9182a'], ['وردي', '#e88aa8'],
     ['بينك', '#e88aa8'], ['موف', '#b39ddb'], ['بنفسجي', '#7e57c2'], ['اصفر', '#f2c94c'],
@@ -67,16 +67,74 @@
     return out.slice(0, 3);
   }
 
-  /* "سماوي واخضر فاتح" = لونين، بنفصلهم لو النصين معروفين كل واحد لوحده */
+  /* "اللون" أو "لون" اللي بتتكتب قبل اللون مش جزء من اسم اللون */
+  function stripColourPrefix(v) {
+    var s = String(v == null ? '' : v).trim(), prev;
+    do {
+      prev = s;
+      s = s.replace(/^(?:ال)?الوان\s*[:：]?\s*/, '').replace(/^(?:ال)?لون\s*[:：]?\s*/, '').trim();
+    } while (s !== prev);
+    return s;
+  }
+
+  /* "الابيض" تبقى "ابيض" لو أبيض لون معروف، عشان خيارات اللون تبقى زي بعض */
+  function tidyColour(v) {
+    var s = stripColourPrefix(v);
+    if (!s) return '';
+    if (!COLOUR_MAP[normAr(s)]) {
+      var bare = s.replace(/^ال/, '');
+      if (bare !== s && COLOUR_MAP[normAr(bare)]) s = bare;
+    }
+    return s;
+  }
+
+  /* "رمادي في اسود" = لونين، بس لما الاتنين معروفين */
+  function splitColourOnFi(token) {
+    var parts = token.split(/\s+في\s+/);
+    if (parts.length === 2 && colourHexes(parts[0]).length && colourHexes(parts[1]).length) return parts;
+    return [token];
+  }
+
+  /* تقسيم نص الألوان الحر: فاصلة أو "،" أو "/" أو "|" أو ";" أو سطر جديد، وكمان "و" كحرف عطف.
+     "و" بتفصل بس لو اللي قبلها لون معروف، عشان "لون وردي" و"اوف وايت" يفضلوا لون واحد. */
+  function splitColourText(raw) {
+    var out = [];
+    (Array.isArray(raw) ? raw : [raw]).forEach(function (entry) {
+      String(entry == null ? '' : entry).split(/[,،\/|\n;]+/).forEach(function (chunk) {
+        chunk = String(chunk).trim();
+        if (!chunk) return;
+        var groups = [], cur = '';
+        chunk.split(/\s+/).forEach(function (w) {
+          if (!w) return;
+          /* "و" لوحدها = فاصل، بس لو اللي قبلها لون معروف */
+          if (w === 'و') {
+            if (cur && colourHexes(cur).length) { groups.push(cur); cur = ''; }
+            else if (cur) cur += ' و';
+            return;
+          }
+          /* "ووردي" = و + وردي، وبرضه بشرط إن اللي قبلها لون معروف */
+          if (cur && w.length > 1 && w.charAt(0) === 'و' && colourHexes(cur).length) {
+            groups.push(cur);
+            cur = w.slice(1);
+            return;
+          }
+          cur = cur ? cur + ' ' + w : w;
+        });
+        if (cur) groups.push(cur);
+        groups.forEach(function (g) {
+          splitColourOnFi(g).forEach(function (p) { out.push(p); });
+        });
+      });
+    });
+    return out;
+  }
+
+  /* كل لون لوحده: "اسود و وردي وبنفسجي فاتح" = ٣ ألوان، مش لون واحد */
   function colourList(raw) {
     var out = [];
-    listSplit(raw).forEach(function (entry) {
-      var parts = entry.split(/\s+و(?=\S)/);
-      var ok = parts.length > 1 && parts.every(function (p) { return colourHexes(p).length > 0; });
-      (ok ? parts : [entry]).forEach(function (p) {
-        p = String(p).trim();
-        if (p && out.indexOf(p) < 0) out.push(p);
-      });
+    splitColourText(raw).forEach(function (part) {
+      var name = tidyColour(part);
+      if (name && out.indexOf(name) < 0) out.push(name);
     });
     return out;
   }

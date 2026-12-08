@@ -1075,7 +1075,7 @@
     }
     h += '</div><div class="gcard-body">';
     var cardColours = colourList(p.colours);
-    h += '<h3 class="gcard-name">' + esc(p.name) + '</h3>';
+    h += '<h3 class="gcard-name"><a class="gcard-link" href="#/p/' + esc(p.id) + '">' + esc(p.name) + '</a></h3>';
     if (cardColours.length) h += '<span class="gcard-pill">' + esc(cardColours[0]) + '</span>';
     h += '<p class="gcard-price">' + (noPrice ? '<span class="now">السعر قريب</span>'
       : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
@@ -1099,6 +1099,15 @@
   }
 
   function bindCard(card, p) {
+    /* الضغط في أي حتة في كارت الجريد بيفتح صفحة المنتج، إلا لو الضغط على زرار */
+    if (card.classList && card.classList.contains('gcard') && p && p.id) {
+      card.classList.add('is-clickable');
+      card.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t && t.closest && t.closest('button, a, input, select, label')) return;
+        location.hash = '#/p/' + encodeURIComponent(p.id);
+      });
+    }
     var img = card.querySelector('.product-photo');
     var thumbs = Array.prototype.slice.call(card.querySelectorAll('.thumb'));
     var swatches = Array.prototype.slice.call(card.querySelectorAll('.swatch'));
@@ -1243,9 +1252,7 @@
       '<h2 class="sec-title"><span>وصل حديثًا</span></h2>' +
       '<div class="strip' + (newest.length === 1 ? ' strip-single' : '') + '">' + newest.map(function (p) {
         var photo = (p.photos || [])[0] || '';
-        var slug = slugForName(p.category);
-        var href = slug ? '#/c/' + slug : '#categories';
-        return '<a class="scard" href="' + href + '">' +
+        return '<a class="scard" href="#/p/' + esc(p.id) + '">' +
           '<span class="scard-media">' + (photo
             ? '<img src="' + esc(photo) + '" alt="' + esc(p.name) + '" loading="lazy">'
             : photoPlaceholderHtml('الصورة مش متاحة')) + '</span>' +
@@ -1455,6 +1462,88 @@
     window.scrollTo(0, 0);
   }
 
+  /* ---------- صفحة المنتج ---------- */
+  function findProduct(id) {
+    var list = currentList();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return PRODUCTS[id] || null;
+  }
+
+  function productCrumbs(p) {
+    var slug = slugForName(p.category);
+    var h = '<nav class="crumbs"><a href="#/">الرئيسية</a><span class="crumb-sep">›</span>';
+    if (slug) h += '<a href="#/c/' + esc(slug) + '">' + esc(p.category) + '</a><span class="crumb-sep">›</span>';
+    h += '<span>' + esc(p.name) + '</span></nav>';
+    return h;
+  }
+
+  function renderProduct(id) {
+    renderNav();
+    var host = document.getElementById('view-cat');
+    if (!host) return;
+    var p = findProduct(id);
+    if (!p) {
+      host.innerHTML = '<section class="section"><div class="wrap cat-page">' +
+        '<nav class="crumbs"><a href="#/">الرئيسية</a><span class="crumb-sep">›</span><span>المنتج ده مش موجود</span></nav>' +
+        '<h1 class="cat-title">المنتج ده مش موجود</h1>' +
+        '<p class="empty-cat">يمكن اللينك قديم أو المنتج اتشال من التشكيلة.</p>' +
+        '<a class="btn btn-red btn-block" href="#/">رجّعني للرئيسية</a></div></section>';
+      document.title = 'M2K';
+      window.scrollTo(0, 0);
+      return;
+    }
+    var photos = (p.photos || []).filter(Boolean);
+    var main = photos[0] || '';
+    var hasDiscount = typeof p.price === 'number' && typeof p.oldPrice === 'number' && p.oldPrice > p.price;
+    var out = p.inStock === false;
+    var noPrice = typeof p.price !== 'number';
+    var colours = colourList(p.colours);
+    var sizes = sizeList(p.sizes);
+    var wa = waAsk(p.name);
+
+    var h = '<section class="section pdp-page"><div class="wrap">';
+    h += productCrumbs(p);
+    h += '<div class="pdp" data-card="' + esc(p.id) + '">';
+    /* الجزء الأول: الصورة */
+    h += '<div class="pdp-media"><div class="pdp-photo">';
+    if (hasDiscount) h += '<span class="badge">خصم <bdi dir="ltr">' + Math.round((1 - p.price / p.oldPrice) * 100) + '%</bdi></span>';
+    if (out) h += '<span class="badge badge-out">خلص</span>';
+    h += main ? '<img class="product-photo" src="' + esc(main) + '" alt="' + esc(p.name) + '">' : photoPlaceholderHtml('الصورة مش متاحة');
+    h += '</div>';
+    if (photos.length > 1) {
+      h += '<div class="thumbs pdp-thumbs" role="group" aria-label="صور الموديل">' + photos.map(function (src, i) {
+        return '<button type="button" class="thumb' + (i === 0 ? ' is-active' : '') + '" data-photo="' + esc(src) + '" aria-label="صورة ' + (i + 1) + '"><img src="' + esc(src) + '" alt=""></button>';
+      }).join('') + '</div>';
+    }
+    h += '</div>';
+    /* الجزء التاني: البيانات والاختيار والطلب */
+    h += '<div class="pdp-info">';
+    h += '<h1 class="pdp-name">' + esc(p.name) + '</h1>';
+    if (colours.length) h += '<span class="gcard-pill">' + esc(colours[0]) + '</span>';
+    h += '<p class="pdp-price">' + (noPrice ? '<span class="now">السعر قريب</span>'
+      : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
+    if (colours.length) {
+      h += '<div class="option pdp-opt" data-option="colour"><p class="option-label">اللون: <span class="option-value">اختار</span></p>' +
+        '<div class="swatches pdp-swatches" role="group" aria-label="اللون">' + colours.map(function (c, i) {
+          var ph = photos.length === colours.length ? photos[i] : '';
+          return '<button type="button" class="swatch pdp-swatch" data-colour="' + esc(c) + '"' + (ph ? ' data-photo="' + esc(ph) + '"' : '') +
+            ' aria-label="' + esc(c) + '" title="' + esc(c) + '"><i class="pdp-dot" style="' + esc(swatchStyle(c)) + '"></i><span>' + esc(c) + '</span></button>';
+        }).join('') + '</div></div>';
+    }
+    if (sizes.length) {
+      h += '<div class="option pdp-opt" data-option="size"><p class="option-label">المقاس: <span class="option-value size-value">اختار</span></p>' +
+        '<div class="sizes" data-sizes-for="' + esc(p.id) + '" role="group" aria-label="المقاس"></div></div>';
+    }
+    h += '<div class="buy-row"><button class="btn btn-red btn-block" type="button" data-add="' + esc(p.id) + '"' + (out || noPrice ? ' disabled' : '') + '>' +
+      (out ? 'خلص دلوقتي' : 'أضف للسلة') + '</button><p class="add-hint" data-hint="' + esc(p.id) + '">اختار اللون والمقاس الأول.</p>' +
+      '<a class="btn btn-ghost-dark btn-block pdp-wa" href="' + esc(wa) + '">محتاج مساعدة؟ كلّمنا على واتساب</a></div>';
+    h += '</div></div></div></section>';
+    host.innerHTML = h;
+    bindCard(host.querySelector('.pdp'), p);
+    document.title = p.name + ' | M2K';
+    window.scrollTo(0, 0);
+  }
+
   function setCatTitle(slug) {
     var rc = catBySlug(slug);
     document.title = rc ? M2K.title('cat', rc.name, rc.id) : M2K.title('notfound');
@@ -1464,9 +1553,16 @@
   function route() {
     var hash = location.hash || '';
     var m = /^#\/c\/([^\/?&]+)/.exec(hash);
+    var pm = /^#\/p\/([^\/?&]+)/.exec(hash);
     var home = document.getElementById('view-home');
     var catView = document.getElementById('view-cat');
-    if (m) {
+    if (pm) {
+      var pid = decodeURIComponent(pm[1]);
+      currentRoute = 'p:' + pid;
+      if (home) home.hidden = true;
+      if (catView) catView.hidden = false;
+      renderProduct(pid);
+    } else if (m) {
       var slug = decodeURIComponent(m[1]);
       currentRoute = 'c:' + slug;
       if (home) home.hidden = true;
@@ -1513,6 +1609,8 @@
       var slug = currentRoute.slice(2);
       renderCategory(slug);
       setCatTitle(slug);   /* العنوان كان بيفضل "القسم مش موجود" لو اللينك اتفتح مباشرة */
+    } else if (currentRoute.indexOf('p:') === 0) {
+      renderProduct(currentRoute.slice(2));
     } else renderHome();
     render();
   });

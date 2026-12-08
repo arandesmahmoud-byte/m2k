@@ -27,6 +27,16 @@
   --media-bg-2:#f4f4f1;
   --soft:#f1f1ec;
 
+  /* كارت المنتج: أغمق من الصفحة في الوضع الفاتح، وأبيض في الوضع الغامق */
+  --card-bg:#e6e6df;
+  --card-bg-2:#dbdbd2;
+  --card-media:#e1e1d9;
+  --card-line:#d2d2c8;
+  --card-line-2:#bcbcb0;
+  --card-fg:#0b0b0c;
+  --card-fg-2:#3a3a41;
+  --card-fg-3:#5f5f66;
+
   /* نص */
   --fg:#0b0b0c;
   --ink:#0b0b0c;
@@ -77,6 +87,16 @@
   --media-bg:#191919;
   --media-bg-2:#101012;
   --soft:#141416;
+
+  /* كارت المنتج في الوضع الغامق: أبيض، وكل اللي جواه نصه غامق */
+  --card-bg:#ffffff;
+  --card-bg-2:#f1f1ec;
+  --card-media:#f4f4f1;
+  --card-line:#e6e6e0;
+  --card-line-2:#d4d4cd;
+  --card-fg:#0b0b0c;
+  --card-fg-2:#3a3a41;
+  --card-fg-3:#5f5f66;
 
   --fg:#f5f5f7;
   --ink:#f5f5f7;
@@ -273,7 +293,30 @@ section[id]{scroll-margin-top:88px}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .cat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .gcard{
-  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  background:var(--card-bg);border:1px solid var(--card-line);border-radius:var(--radius);
+  color:var(--card-fg);
+  /* جوه الكارت بنعيد تعريف نفس المتغيرات بقيم الكارت، فالنص والسعر
+     وخانة اللون وأزرار المقاس كلهم يمشوا مع لون الكارت نفسه */
+  --fg:var(--card-fg);
+  --ink:var(--card-fg);
+  --ink-2:var(--card-fg);
+  --fg-2:var(--card-fg-2);
+  --fg-3:var(--card-fg-3);
+  --text-2:var(--card-fg-2);
+  --text-3:var(--card-fg-3);
+  --gray:var(--card-fg-3);
+  --line:var(--card-line);
+  --line-2:var(--card-line-2);
+  --panel:var(--card-bg);
+  --panel-2:var(--card-bg-2);
+  --media-bg:var(--card-media);
+  --media-bg-2:var(--card-media);
+  --soft:var(--card-bg-2);
+  --ink-solid:#0b0b0c;
+  --on-solid:#f6f6f7;
+  --accent-text:#5b7800;
+  --accent-line:rgba(150,190,0,.45);
+  --brand-red:#c9182a;
   display:flex;flex-direction:column;overflow:hidden;
   transition:border-color .18s;
 }

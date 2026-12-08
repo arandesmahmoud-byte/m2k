@@ -899,3 +899,8 @@ body.cart-open{overflow:hidden}
   .pdp-opt{margin-top:12px}
   .pdp .buy-row{padding-top:14px}
 }
+
+@media (min-width:761px){
+  .pdp-photo .product-photo{max-height:min(76vh,720px)}
+  .pdp-info{position:sticky;top:104px}
+}

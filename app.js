@@ -934,19 +934,41 @@
   }
 
   /* كروت الأقسام بتتبني من نفس القايمة — قسم جديد أو مخفي بيتغير هنا على طول */
+  /* أول صورة منتج جوه القسم — بنستخدمها لو القسم نفسه ملوش صورة في الشيت */
+  function firstProductPhoto(catName) {
+    var list = productsOf(catName);
+    for (var i = 0; i < list.length; i++) {
+      var ph = (list[i].photos || []).filter(Boolean);
+      if (ph.length) return ph[0];
+    }
+    return '';
+  }
+
   function renderTiles() {
     var host = document.querySelector('.tiles');
     if (!host) return;
     var cats = catList().filter(function (c) { return c.visible !== false; });
     if (!cats.length) return; /* نسيب الخمسة اللي في الـ HTML زي ما هم */
     host.innerHTML = cats.map(function (c) {
-      var img = c.image
-        ? '<img src="' + esc(c.image) + '" alt="' + esc(c.name) + '" loading="lazy">'
+      var src = c.image || firstProductPhoto(c.name);
+      var img = src
+        ? '<img src="' + esc(src) + '" alt="' + esc(c.name) + '" loading="lazy">'
         : '<span class="tile-blank" aria-hidden="true"></span>';
       return '<a class="tile" href="#/c/' + esc(c.id) + '" data-cat-slug="' + esc(c.id) + '">' + img +
         '<span class="tile-bar"><span class="tile-name">' + esc(c.name) + '</span>' +
         '<span class="tile-count"></span><span class="tile-arw">←</span></span></a>';
     }).join('');
+
+    /* صورة القسم لو باظت (لينك ميت) نرجع لأول صورة منتج بدل ما الكارت يفضل فاضي */
+    Array.prototype.slice.call(host.querySelectorAll('.tile img')).forEach(function (im) {
+      im.addEventListener('error', function () {
+        if (im.getAttribute('data-fallback') === '1') return;
+        var tile = im.parentNode;
+        var cat = tile && catBySlug(tile.getAttribute('data-cat-slug'));
+        var alt = cat ? firstProductPhoto(cat.name) : '';
+        if (alt && alt !== im.getAttribute('src')) { im.setAttribute('data-fallback', '1'); im.src = alt; }
+      });
+    });
 
     /* لينكات القسم اللي في الهيدر والفوتر: لو القسم اتشال أو اتخفي ترجع لكل الأقسام */
     var jeans = catBySlug('jeans');
@@ -1192,7 +1214,17 @@
   function startTileCycle(tile) {
     if (tile._m2kStart) return;
     var base = tile.querySelector('img');
-    if (!base) return;
+    if (!base) {
+      /* قسم من غير صورة خالص: نعمل <img> من أول صورة منتج بدل ما نستسلم */
+      var first = (tile._m2kPhotos || [])[0];
+      if (!first) return;
+      base = document.createElement('img');
+      base.alt = '';
+      base.loading = 'lazy';
+      base.src = first;
+      var bar0 = tile.querySelector('.tile-bar');
+      if (bar0) tile.insertBefore(base, bar0); else tile.appendChild(base);
+    }
     var bar = tile.querySelector('.tile-bar');
     var a = document.createElement('img'), b = document.createElement('img');
     [a, b].forEach(function (l) {

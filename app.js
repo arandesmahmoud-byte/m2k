@@ -948,7 +948,8 @@
   var CAT_LABEL_AR = { jeans: 'بنطالون جينس' };
   function catLabel(c) {
     if (!c) return '';
-    /* بنعرض الاسم العربي الصح، والقاموس الإنجليزي بيترجمه لو الوضع إنجليزي */
+    /* الاسم اللي في الشيت هو الأصل. الماب ده بس لو الشيت فيه اسم لاتيني أو فاضي. */
+    if (/[\u0600-\u06FF]/.test(c.name || '')) return c.name;
     return CAT_LABEL_AR[c.id] || c.name;
   }
 

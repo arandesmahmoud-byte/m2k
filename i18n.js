@@ -234,7 +234,7 @@
     'محتاج مساعدة؟ كلّمنا على واتساب': 'Need help? Message us on WhatsApp',
 
     /* أوصاف الصور */
-    'ملابس رجالي مطوية على خلفية بيج فاتحة': 'Folded menswear on a light beige background',
+    'موديل لابس سويت شيرت أبيض مكتّل في شارع قديم': 'A model wearing a textured white sweatshirt on an old street',
     'سويت شيرت رجالي بيج على خلفية فاتحة': 'Beige men\u2019s sweatshirt on a light background',
     'جاكيت رجالي زيتي بسحاب على خلفية فاتحة': 'Olive men\u2019s zip jacket on a light background',
     'كوتش رياضي أبيض على خلفية فاتحة': 'White sneaker on a light background',

@@ -822,3 +822,26 @@ body.cart-open{overflow:hidden}
 
 /* هيرو الموبايل: الصورة بتتقص من النص، فالتركيز على الموديل */
 @media (max-width:640px){.hero-img{object-position:58% 38%}}
+
+/* ---------- كارت المنتج على الموبايل: أقصر من غير ما نلغي حاجة محتاجها ---------- */
+@media (max-width:600px){
+  .gcard-media .product-photo{aspect-ratio:1/1}
+  .gcard-media .photo-ph{aspect-ratio:1/1}
+  .gcard-media .thumbs{padding:6px 6px 0;gap:4px}
+  .gcard-media .thumb{width:26px;height:26px}
+  .gcard-body{padding:10px 10px 11px;gap:4px}
+  .gcard-name{font-size:13.5px;line-height:1.35}
+  .gcard-pill{font-size:10.5px;padding:1px 8px}
+  .gcard-price{margin-top:0}
+  .gcard-price .now{font-size:15.5px}
+  .gcard-price .was{font-size:11.5px}
+  .g-opt{margin-top:6px}
+  .g-opt .option-label{font-size:10.5px}
+  .g-opt .swatches{gap:6px;margin-top:5px}
+  .g-opt .swatch{width:20px;height:20px}
+  .g-opt .sizes{gap:4px;margin-top:5px}
+  .g-opt .size{min-width:32px;padding:6px 5px;font-size:11.5px}
+  .gcard .buy-row{padding-top:10px}
+  .gcard .btn-sm{padding:10px 8px;font-size:12px}
+  .gcard .add-hint{font-size:11px;margin-top:6px}
+}

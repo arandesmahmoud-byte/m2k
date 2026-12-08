@@ -1549,6 +1549,69 @@
     document.title = rc ? M2K.title('cat', rc.name, rc.id) : M2K.title('notfound');
   }
 
+  /* ---------- عدّاد الزوار ----------
+     نبضة واحدة للزائر لكل صفحة في اليوم. لو الإرسال فشل، مفيش أي حاجة بتتعطل:
+     كل حاجة جوه try/catch والسلة والطلب مش متأثرين. */
+  var VISIT_URL = String(window.M2K_ORDER_ENDPOINT || '').trim();
+  var VISIT_ID_KEY = 'm2k_vid_v1';
+  var VISIT_SEEN_KEY = 'm2k_seen_v1';
+
+  function visitId() {
+    var v = '';
+    try { v = localStorage.getItem(VISIT_ID_KEY) || ''; } catch (e) {}
+    if (/^[a-z0-9]{8,40}$/i.test(v)) return v;
+    v = '';
+    try {
+      var arr = new Uint8Array(8);
+      (window.crypto || window.msCrypto).getRandomValues(arr);
+      for (var i = 0; i < arr.length; i++) v += ('0' + arr[i].toString(16)).slice(-2);
+    } catch (e) { v = ''; }
+    if (!v) v = Date.now().toString(16) + Math.random().toString(16).slice(2, 10);
+    try { localStorage.setItem(VISIT_ID_KEY, v); } catch (e) {}
+    return v;
+  }
+
+  function visitDay() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function trackVisit(page, label, type) {
+    try {
+      if (!VISIT_URL || !page) return;
+      var day = visitDay();
+      var seen = { d: day, p: [] };
+      try {
+        var raw = localStorage.getItem(VISIT_SEEN_KEY);
+        var got = raw ? JSON.parse(raw) : null;
+        if (got && got.d === day && Array.isArray(got.p)) seen = got;
+      } catch (e) {}
+      if (seen.p.indexOf(page) >= 0) return;
+      seen.p.push(page);
+      if (seen.p.length > 80) seen.p = seen.p.slice(-80);
+      try { localStorage.setItem(VISIT_SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+      var body = JSON.stringify({
+        action: 'visit',
+        v: visitId(),
+        p: page,
+        l: String(label == null ? '' : label).slice(0, 80),
+        t: type || 'other'
+      });
+      try {
+        if (navigator.sendBeacon && navigator.sendBeacon(VISIT_URL, new Blob([body], { type: 'text/plain;charset=UTF-8' }))) return;
+      } catch (e) {}
+      try {
+        fetch(VISIT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: body
+        }).catch(function () {});
+      } catch (e) {}
+    } catch (e) {}
+  }
+
   var currentRoute = 'home';
   function route() {
     var hash = location.hash || '';
@@ -1562,6 +1625,7 @@
       if (home) home.hidden = true;
       if (catView) catView.hidden = false;
       renderProduct(pid);
+      trackVisit('p:' + pid, (PRODUCTS[pid] || {}).name || pid, 'product');
     } else if (m) {
       var slug = decodeURIComponent(m[1]);
       currentRoute = 'c:' + slug;
@@ -1569,12 +1633,15 @@
       if (catView) catView.hidden = false;
       renderCategory(slug);
       setCatTitle(slug);
+      trackVisit('c:' + slug, (catBySlug(slug) || {}).name || slug, 'cat');
     } else {
       currentRoute = 'home';
       if (catView) { catView.hidden = true; catView.innerHTML = ''; }
       if (home) home.hidden = false;
       document.title = M2K.title('home');
       renderHome();
+      if (/^#\/track\b/.test(hash)) trackVisit('track', 'تتبع الطلب', 'other');
+      else trackVisit('home', 'الرئيسية', 'home');
       if (/^#(how|contact|categories)$/.test(hash)) {
         var target = document.getElementById(hash.slice(1));
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });

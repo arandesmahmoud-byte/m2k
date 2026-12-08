@@ -292,8 +292,8 @@ section[id]{scroll-margin-top:88px}
 /* ---------- كارت المنتج ---------- */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .cat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-/* كارت المنتج وكروت شريط "وصل حديثًا": بيمشوا على لون الكارت مش لون الصفحة */
-.gcard,.scard{
+/* كارت المنتج وكروت شريط "وصل حديثًا" وصفحة المنتج: بيمشوا على لون الكارت مش لون الصفحة */
+.gcard,.scard,.pdp-info{
   /* جوه الكارت بنعيد تعريف نفس المتغيرات بقيم الكارت، فالنص والسعر
      وخانة اللون وأزرار المقاس كلهم يمشوا مع لون الكارت نفسه */
   --fg:var(--card-fg);
@@ -845,4 +845,57 @@ body.cart-open{overflow:hidden}
   .gcard .buy-row{padding-top:10px}
   .gcard .btn-sm{padding:10px 8px;font-size:12px}
   .gcard .add-hint{font-size:11px;margin-top:6px}
+}
+
+/* ==========================================================================
+   صفحة المنتج: جزء للصورة وجزء للبيانات، وعلى الموبايل تحت بعض
+   ========================================================================== */
+.pdp-page{padding-top:22px}
+.pdp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.pdp-media{position:relative}
+.pdp-photo{
+  position:relative;overflow:hidden;border-radius:var(--radius);
+  background:var(--card-media);border:1px solid var(--card-line);
+}
+.pdp-photo .product-photo{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.pdp-photo .photo-ph{aspect-ratio:4/5;font-size:12px;padding:10px}
+.pdp-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;background:transparent;padding:0}
+.pdp-thumbs .thumb{width:58px;height:58px;border-radius:var(--radius-xs)}
+.pdp-thumbs .thumb.is-active{border-color:var(--card-fg)}
+.pdp-info{
+  background:var(--card-bg);border:1px solid var(--card-line);border-radius:var(--radius);
+  color:var(--card-fg);padding:22px 20px 24px;
+}
+.pdp-name{font-size:clamp(19px,2.2vw,26px);font-weight:900;line-height:1.35;margin:0}
+.pdp-info .gcard-pill{margin-top:8px}
+.pdp-price{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:10px 0 0}
+.pdp-price .now{font-size:clamp(19px,2.1vw,24px);font-weight:900;color:var(--accent-text)}
+.pdp-price .was{font-size:14px;color:var(--fg-3);text-decoration:line-through}
+.pdp-opt{margin-top:16px;text-align:start}
+.pdp-opt .option-label{font-size:12px}
+.pdp-opt .option-value{font-size:12.5px}
+.pdp-swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pdp-swatch{
+  display:inline-flex;align-items:center;gap:8px;
+  width:auto;height:auto;min-height:38px;padding:7px 13px 7px 9px;border-radius:999px;
+  border:1.5px solid var(--line-2);background:transparent;box-shadow:none;
+  color:var(--fg);font-size:13px;font-weight:800;cursor:pointer;
+  transition:border-color .15s,background .15s;
+}
+.pdp-swatch:hover{border-color:var(--fg)}
+.pdp-swatch.is-active{border-color:var(--fg);background:var(--card-bg-2)}
+.pdp-dot{width:20px;height:20px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.16);display:block}
+.pdp-opt .sizes{gap:8px;margin-top:10px}
+.pdp-opt .size{min-width:46px;padding:9px 12px;font-size:13.5px}
+.pdp .buy-row{padding-top:20px}
+.pdp .btn-block{margin-top:12px}
+.pdp .add-hint{font-size:12px}
+.pdp-wa{margin-top:10px}
+@media (max-width:760px){
+  .pdp{grid-template-columns:1fr;gap:14px}
+  .pdp-photo .product-photo,.pdp-photo .photo-ph{aspect-ratio:1/1}
+  .pdp-info{padding:16px 14px 18px}
+  .pdp-thumbs .thumb{width:46px;height:46px}
+  .pdp-opt{margin-top:12px}
+  .pdp .buy-row{padding-top:14px}
 }

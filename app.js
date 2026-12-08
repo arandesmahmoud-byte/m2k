@@ -751,7 +751,7 @@
 
   if (drawer) {
     drawer.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-act], [data-cart-close], #to-details, #back-to-cart, #to-confirm, #edit-details, #back-to-details, #done-close, #cart-confirm');
+      var btn = e.target.closest('[data-act], [data-cart-close], #to-details, #back-to-cart, #to-confirm, #edit-details, #back-to-details, #done-close, #done-track, #cart-confirm');
       if (!btn) return;
 
       if (btn.id === 'cart-confirm') {

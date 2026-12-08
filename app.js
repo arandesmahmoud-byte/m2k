@@ -944,6 +944,14 @@
     return '';
   }
 
+  /* اسم القسم للعرض بس. مفتاح الربط بالمنتجات يفضل اللي في الشيت. */
+  var CAT_LABEL_AR = { jeans: 'بنطالون جينس' };
+  function catLabel(c) {
+    if (!c) return '';
+    /* بنعرض الاسم العربي الصح، والقاموس الإنجليزي بيترجمه لو الوضع إنجليزي */
+    return CAT_LABEL_AR[c.id] || c.name;
+  }
+
   function renderTiles() {
     var host = document.querySelector('.tiles');
     if (!host) return;
@@ -952,10 +960,10 @@
     host.innerHTML = cats.map(function (c) {
       var src = c.image || firstProductPhoto(c.name);
       var img = src
-        ? '<img src="' + esc(src) + '" alt="' + esc(c.name) + '" loading="lazy">'
+        ? '<img src="' + esc(src) + '" alt="' + esc(catLabel(c)) + '" loading="lazy">'
         : '<span class="tile-blank" aria-hidden="true"></span>';
       return '<a class="tile" href="#/c/' + esc(c.id) + '" data-cat-slug="' + esc(c.id) + '">' + img +
-        '<span class="tile-bar"><span class="tile-name">' + esc(c.name) + '</span>' +
+        '<span class="tile-bar"><span class="tile-name">' + esc(catLabel(c)) + '</span>' +
         '<span class="tile-count"></span><span class="tile-arw">←</span></span></a>';
     }).join('');
 
@@ -1333,7 +1341,7 @@
     var cats = catList().filter(function (c) { return c.visible !== false; });
     if (!cats.length) return;
     host.innerHTML = cats.slice(0, 6).map(function (c) {
-      return '<a href="#/c/' + esc(c.id) + '">' + esc(c.name) + '</a>';
+      return '<a href="#/c/' + esc(c.id) + '">' + esc(catLabel(c)) + '</a>';
     }).join('') + '<a href="#/track">تتبع طلبك</a>';
   }
 
@@ -1351,6 +1359,7 @@
     if (!host) return;
     var catObj = catBySlug(slug);
     var cat = catObj ? catObj.name : null;
+    var label = catObj ? catLabel(catObj) : '';
     var list = currentList();
     if (!cat) {
       document.title = M2K.title('notfound');
@@ -1364,8 +1373,8 @@
     }
     var items = productsOf(cat);
     var h = '<section class="section"><div class="wrap cat-page">';
-    h += '<nav class="crumbs"><a href="#/">الرئيسية</a><span class="crumb-sep">›</span><span>' + esc(cat) + '</span></nav>';
-    h += '<header class="cat-head"><h1 class="cat-title">' + esc(cat) + '</h1>';
+    h += '<nav class="crumbs"><a href="#/">الرئيسية</a><span class="crumb-sep">›</span><span>' + esc(label) + '</span></nav>';
+    h += '<header class="cat-head"><h1 class="cat-title">' + esc(label) + '</h1>';
     if (items.length) h += '<p class="cat-sub">' + countText(items.length) + '</p>';
     h += '</header>';
     if (!list.length) {
@@ -1373,11 +1382,11 @@
     } else if (!items.length) {
       h += '<div class="cat-empty"><p class="empty-cat">مفيش منتجات في القسم ده دلوقتي.</p>' +
         '<p class="cat-empty-sub">تابعنا، أول ما ينزل جديد هنعرضه هنا.</p>' +
-        '<a class="btn btn-red btn-block" href="' + esc(waAsk(cat)) + '">اسأل عن ' + esc(cat) + ' على واتساب</a></div>';
+        '<a class="btn btn-red btn-block" href="' + esc(waAsk(label)) + '">اسأل عن ' + esc(label) + ' على واتساب</a></div>';
     } else {
       h += '<div class="cat-grid">' + items.map(gridCardHtml).join('') + '</div>';
     }
-    h += '<div class="cat-foot"><a class="btn btn-ghost-dark btn-block" href="' + esc(waAsk(cat)) + '">محتاج مساعدة؟ كلّمنا على واتساب</a></div>';
+    h += '<div class="cat-foot"><a class="btn btn-ghost-dark btn-block" href="' + esc(waAsk(label)) + '">محتاج مساعدة؟ كلّمنا على واتساب</a></div>';
     h += '</div></section>';
     host.innerHTML = h;
     Array.prototype.slice.call(host.querySelectorAll('[data-card]')).forEach(function (card) {
@@ -1385,6 +1394,11 @@
       if (p) bindCard(card, p);
     });
     window.scrollTo(0, 0);
+  }
+
+  function setCatTitle(slug) {
+    var rc = catBySlug(slug);
+    document.title = rc ? M2K.title('cat', rc.name, rc.id) : M2K.title('notfound');
   }
 
   var currentRoute = 'home';
@@ -1399,8 +1413,7 @@
       if (home) home.hidden = true;
       if (catView) catView.hidden = false;
       renderCategory(slug);
-      var rc = catBySlug(slug);
-      document.title = rc ? M2K.title('cat', rc.name, rc.id) : M2K.title('notfound');
+      setCatTitle(slug);
     } else {
       currentRoute = 'home';
       if (catView) { catView.hidden = true; catView.innerHTML = ''; }
@@ -1437,8 +1450,11 @@
   document.addEventListener('m2k:products', function () {
     PRODUCTS = window.M2K_PRODUCTS || {};
     syncCartWithCatalog();
-    if (currentRoute.indexOf('c:') === 0) renderCategory(currentRoute.slice(2));
-    else renderHome();
+    if (currentRoute.indexOf('c:') === 0) {
+      var slug = currentRoute.slice(2);
+      renderCategory(slug);
+      setCatTitle(slug);   /* العنوان كان بيفضل "القسم مش موجود" لو اللينك اتفتح مباشرة */
+    } else renderHome();
     render();
   });
 

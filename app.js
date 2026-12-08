@@ -2146,3 +2146,50 @@
 
   route();
 })();
+
+/* ---------------- Google Analytics: صفحة جديدة مع كل تغيير راوت ----------------
+   الموقع صفحة واحدة (هاش راوتر)، فـ GA لوحده هيحسب أول صفحة بس. الجزء ده
+   بيبعت page_view كل ما الراوت يتغير، ومرة واحدة بس عند التحميل (مش مرتين).
+   لو سكريبت جوجل اتحجب، gtag بتفضل موجودة وبتخزن في الطابور: مفيش أي تأثير على الموقع. */
+(function () {
+  'use strict';
+  try {
+    if (typeof window.gtag !== 'function') return;
+    var lastPath = null;
+    var timer = null;
+
+    function routePath() {
+      var hash = location.hash || '';
+      var path = location.pathname || '/';
+      if (!hash || hash === '#' || hash === '#/') return path;
+      return path + hash;
+    }
+    function routeTitle() {
+      var t = String(document.title || '').trim();
+      t = t.replace(/\s*\|\s*M2K\s*$/i, '');
+      return t || 'M2K';
+    }
+    function sendPageView() {
+      var p = routePath();
+      if (p === lastPath) return;      /* نفس الصفحة (تغيير لغة مثلًا) مش بيتحسب */
+      lastPath = p;
+      window.gtag('event', 'page_view', {
+        page_location: location.href,  /* بالكويري كامل عشان UTM يتقري صح */
+        page_path: p,
+        page_title: routeTitle()
+      });
+    }
+    function firstView() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      sendPageView();
+    }
+
+    /* أول تحميل: بنستنى الكتالوج يوصل عشان عنوان الصفحة يطلع صح، وبحد أقصى ثانيتين */
+    if (window.M2K_CATALOG && window.M2K_CATALOG.length) setTimeout(firstView, 0);
+    else {
+      document.addEventListener('m2k:products', firstView);
+      timer = setTimeout(firstView, 2000);
+    }
+    window.addEventListener('hashchange', function () { setTimeout(sendPageView, 0); });
+  } catch (e) {}
+})();

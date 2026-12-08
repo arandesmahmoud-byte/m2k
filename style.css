@@ -28,11 +28,11 @@
   --soft:#f1f1ec;
 
   /* كارت المنتج: أغمق من الصفحة في الوضع الفاتح، وأبيض في الوضع الغامق */
-  --card-bg:#e6e6df;
-  --card-bg-2:#dbdbd2;
-  --card-media:#e1e1d9;
-  --card-line:#d2d2c8;
-  --card-line-2:#bcbcb0;
+  --card-bg:#dbdbd2;
+  --card-bg-2:#d1d1c7;
+  --card-media:#d6d6cc;
+  --card-line:#c7c7bb;
+  --card-line-2:#b2b2a5;
   --card-fg:#0b0b0c;
   --card-fg-2:#3a3a41;
   --card-fg-3:#5f5f66;

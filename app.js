@@ -2650,8 +2650,8 @@
     var t = e.target.closest ? e.target.closest('[data-mm],a') : null;
     if (!t || !window.M2K) return;
     var k = t.getAttribute('data-mm');
-    if (k === 'lang') { window.M2K.setLang(lang() === 'en' ? 'ar' : 'en'); build(); return; }
-    if (k === 'theme') { window.M2K.setTheme(theme() === 'dark' ? 'light' : 'dark'); build(); return; }
+    if (k === 'lang') { e.stopPropagation(); window.M2K.setLang(lang() === 'en' ? 'ar' : 'en'); build(); return; }
+    if (k === 'theme') { e.stopPropagation(); window.M2K.setTheme(theme() === 'dark' ? 'light' : 'dark'); build(); return; }
     close();
   });
   document.addEventListener('click', function (e) {

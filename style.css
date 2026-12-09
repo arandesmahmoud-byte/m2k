@@ -904,3 +904,15 @@ body.cart-open{overflow:hidden}
   .pdp-photo .product-photo{max-height:min(76vh,720px)}
   .pdp-info{position:sticky;top:104px}
 }
+
+/* ==========================================================================
+   السياسات
+   ========================================================================== */
+#view-policies{padding:26px 0 60px}
+.policies-wrap{max-width:640px}
+.policies-title{margin:6px 0 22px}
+.policy{padding:22px 0;border-top:1px solid var(--line)}
+.policy:first-of-type{border-top:0;padding-top:0}
+.policy-head{margin:0 0 10px;font-size:14px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
+.policy-text{margin:0;color:var(--fg-3);font-size:15.5px;line-height:1.9}
+@media (max-width:600px){.policy{padding:18px 0}.policy-text{font-size:15px}}

@@ -2587,3 +2587,78 @@
   document.addEventListener('m2k:lang', function () { if (on()) show(); });
   show();
 })();
+
+/* ---------------- منيو الهيدر على الموبايل ---------------- */
+(function () {
+  'use strict';
+  var btn = document.getElementById('menu-toggle');
+  var header = document.querySelector('.site-header');
+  if (!btn || !header) return;
+  var panel = document.createElement('div');
+  panel.className = 'mmenu';
+  panel.id = 'mmenu';
+  panel.setAttribute('data-noi18n', '');
+  panel.setAttribute('aria-hidden', 'true');
+  header.appendChild(panel);
+  var FALLBACK = [
+    { id: 'sweatshirt', name: 'سويت شيرت' }, { id: 'jackets', name: 'جواكت' },
+    { id: 'shoes', name: 'كوتشات وأحذية' }, { id: 'pants', name: 'بنطالون مالتون' },
+    { id: 'jeans', name: 'بنطالون جينس' }
+  ];
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function lang() { return (window.M2K && window.M2K.lang) || 'ar'; }
+  function theme() { return (window.M2K && window.M2K.theme) || 'light'; }
+  function isOpen() { return panel.classList.contains('is-open'); }
+  function build() {
+    var en = lang() === 'en';
+    var cats = (Array.isArray(window.M2K_CATEGORIES) ? window.M2K_CATEGORIES : []).filter(function (c) {
+      return c && c.id && c.name && c.visible !== false;
+    });
+    if (!cats.length) cats = FALLBACK;
+    var h = '<p class="mm-head">' + (en ? 'Categories' : 'الأقسام') + '</p><nav class="mm-cats">';
+    cats.forEach(function (c) {
+      var nm = en && window.M2K && window.M2K.catEn ? window.M2K.catEn(c.id, c.name) : c.name;
+      h += '<a class="mm-link" href="#/c/' + esc(c.id) + '"><span>' + esc(nm) + '</span><span class="mm-arw" aria-hidden="true">\u2039</span></a>';
+    });
+    h += '</nav><div class="mm-sep"></div><div class="mm-rows">';
+    h += '<button type="button" class="mm-row" data-mm="lang"><span>' + (en ? 'Language' : 'اللغة') + '</span><b>' + (en ? 'العربية' : 'English') + '</b></button>';
+    h += '<button type="button" class="mm-row" data-mm="theme"><span>' + (en ? 'Appearance' : 'الإضاءة') + '</span><b>' +
+      (en ? (theme() === 'dark' ? 'Light' : 'Dark') : (theme() === 'dark' ? 'نهاري' : 'ليلي')) + '</b></button>';
+    h += '<a class="mm-row" href="#/track"><span>' + (en ? 'Track your order' : 'تتبع طلبك') + '</span><b class="mm-arw" aria-hidden="true">\u2039</b></a>';
+    h += '</div>';
+    panel.innerHTML = h;
+  }
+  function open() {
+    build();
+    panel.classList.add('is-open');
+    panel.setAttribute('aria-hidden', 'false');
+    btn.setAttribute('aria-expanded', 'true');
+    btn.classList.add('is-open');
+  }
+  function close() {
+    panel.classList.remove('is-open');
+    panel.setAttribute('aria-hidden', 'true');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.classList.remove('is-open');
+  }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); if (isOpen()) close(); else open(); });
+  panel.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-mm],a') : null;
+    if (!t || !window.M2K) return;
+    var k = t.getAttribute('data-mm');
+    if (k === 'lang') { window.M2K.setLang(lang() === 'en' ? 'ar' : 'en'); build(); return; }
+    if (k === 'theme') { window.M2K.setTheme(theme() === 'dark' ? 'light' : 'dark'); build(); return; }
+    close();
+  });
+  document.addEventListener('click', function (e) {
+    if (isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) close();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen()) { close(); btn.focus(); } });
+  window.addEventListener('hashchange', close);
+  window.addEventListener('resize', function () { if (window.innerWidth > 760 && isOpen()) close(); });
+  document.addEventListener('m2k:products', function () { if (isOpen()) build(); });
+})();

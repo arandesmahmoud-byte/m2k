@@ -1063,6 +1063,8 @@
     var hasDiscount = typeof p.price === 'number' && typeof p.oldPrice === 'number' && p.oldPrice > p.price;
     var out = p.inStock === false;
     var noPrice = typeof p.price !== 'number';
+    var cols = colourList(p.colours);
+    var href = '#/p/' + esc(p.id);
     var h = '<article class="gcard" data-card="' + esc(p.id) + '">';
     h += '<div class="gcard-media">';
     if (hasDiscount) h += '<span class="badge">خصم <bdi dir="ltr">' + Math.round((1 - p.price / p.oldPrice) * 100) + '%</bdi></span>';
@@ -1080,10 +1082,19 @@
         return '<button type="button" class="gdot' + (i === 0 ? ' is-on' : '') + '" data-i="' + i + '" aria-label="صورة ' + (i + 1) + '"></button>';
       }).join('') + '</div>';
     }
+    h += '<button type="button" class="gplus" data-quick="' + esc(p.id) + '" aria-label="اطلب بسرعة"' + (out || noPrice ? ' disabled' : '') + '><span aria-hidden="true">+</span></button>';
     h += '</div><div class="gcard-body">';
-    h += '<h3 class="gcard-name"><a class="gcard-link" href="#/p/' + esc(p.id) + '">' + esc(p.name) + '</a></h3>';
+    h += '<h3 class="gcard-name"><a class="gcard-link" href="' + href + '">' + esc(p.name) + '</a></h3>';
+    if (cols.length) {
+      h += '<p class="gcard-colour">' + esc(cols[0]) + '</p>';
+      var mapped = photos.length === cols.length && cols.length > 1;
+      h += '<div class="gsws" role="group" aria-label="اللون">' + cols.map(function (c, i) {
+        return '<button type="button" class="gsw' + (i === 0 ? ' is-on' : '') + '" data-colour="' + esc(c) + '"' + (mapped ? ' data-i="' + i + '"' : '') +
+          ' aria-label="' + esc(c) + '" title="' + esc(c) + '"><span class="gsw-dot" style="' + esc(swatchStyle(c)) + '"></span></button>';
+      }).join('') + '</div>';
+    }
     h += '<p class="gcard-price">' + (noPrice ? '<span class="now">السعر قريب</span>'
-      : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
+      : (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '') + '<span class="now">' + money(p.price) + '</span>') + '</p>';
     h += '</div></article>';
     return h;
   }
@@ -1109,6 +1120,16 @@
       imgs.forEach(function (im, k) { im.classList.toggle('is-on', k === i); });
       dots.forEach(function (d, k) { d.classList.toggle('is-on', k === i); });
       cur = i;
+      syncColour(i);
+    }
+    /* لو كل لون له صورة، اللون المعلّم بيتبع الصورة الظاهرة */
+    var sws = Array.prototype.slice.call(card.querySelectorAll('.gsw[data-i]'));
+    var colourLine = card.querySelector('.gcard-colour');
+    function syncColour(i) {
+      if (!sws.length) return;
+      sws.forEach(function (s) { s.classList.toggle('is-on', parseInt(s.getAttribute('data-i'), 10) === i); });
+      var on = sws.filter(function (s) { return parseInt(s.getAttribute('data-i'), 10) === i; })[0];
+      if (on && colourLine) { colourLine.textContent = on.getAttribute('data-colour'); if (window.M2K) M2K.translate(colourLine); }
     }
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
     function start() {
@@ -1130,6 +1151,13 @@
       });
     });
 
+    sws.forEach(function (s) {
+      s.addEventListener('click', function (e) {
+        e.preventDefault();
+        go(parseInt(s.getAttribute('data-i'), 10) || 0);
+        hold(); release(6000);
+      });
+    });
     card.addEventListener('mouseenter', hold);
     card.addEventListener('mouseleave', function () { release(0); });
     card.addEventListener('focusin', hold);
@@ -1172,6 +1200,116 @@
     }
   }
 
+  /* طلب سريع من الكارت: شيت فيه اللون والمقاس وزرار أضف للسلة، بنفس منطق السلة */
+  var qaEl = null, qaOpener = null, qaKey = null;
+  function closeQuickAdd() {
+    if (!qaEl) return;
+    qaEl.hidden = true;
+    qaEl.innerHTML = '';
+    document.body.classList.remove('qa-open');
+    if (qaKey) { document.removeEventListener('keydown', qaKey); qaKey = null; }
+    if (qaOpener && qaOpener.focus) { try { qaOpener.focus(); } catch (e) {} }
+    qaOpener = null;
+  }
+  function openQuickAdd(p, colour, opener) {
+    if (!p || p.inStock === false || typeof p.price !== 'number') return;
+    if (!qaEl) {
+      qaEl = document.createElement('div');
+      qaEl.className = 'qa-root';
+      qaEl.hidden = true;
+      document.body.appendChild(qaEl);
+    }
+    qaOpener = opener || null;
+    var cols = colourList(p.colours), sizes = sizeList(p.sizes);
+    var photos = (p.photos || []).filter(Boolean);
+    var chosenColour = colour && cols.indexOf(colour) >= 0 ? colour : null;
+    var chosenSize = null;
+    var photoOf = function (c) { var i = cols.indexOf(c); return photos.length === cols.length && i >= 0 ? photos[i] : (photos[0] || ''); };
+
+    var h = '<div class="qa-overlay" data-qa-close></div>' +
+      '<div class="qa" role="dialog" aria-modal="true" aria-label="' + esc(p.name) + '" tabindex="-1">' +
+      '<button type="button" class="qa-x" data-qa-close aria-label="إغلاق">&times;</button>' +
+      '<div class="qa-head">' +
+        '<span class="qa-img">' + (photos[0] ? '<img src="' + esc(photoOf(chosenColour)) + '" alt="">' : '') + '</span>' +
+        '<span class="qa-info"><span class="qa-name">' + esc(p.name) + '</span><span class="qa-price">' + money(p.price) + '</span></span>' +
+      '</div>';
+    if (cols.length) {
+      h += '<div class="option" data-option="colour"><p class="option-label">اللون: <span class="option-value" data-qa-cv>' + (chosenColour ? esc(chosenColour) : 'اختار') + '</span></p>' +
+        '<div class="swatches" role="group" aria-label="اللون">' + cols.map(function (c) {
+          return '<button type="button" class="swatch' + (c === chosenColour ? ' is-active' : '') + '" data-colour="' + esc(c) + '" aria-label="' + esc(c) + '" title="' + esc(c) + '" style="' + esc(swatchStyle(c)) + '"></button>';
+        }).join('') + '</div></div>';
+    }
+    if (sizes.length) {
+      h += '<div class="option" data-option="size"><p class="option-label">المقاس: <span class="option-value size-value" data-qa-sv>اختار</span></p>' +
+        '<div class="sizes" role="group" aria-label="المقاس">' + sizes.map(function (s) {
+          return '<button type="button" class="size" data-size="' + esc(s) + '">' + esc(s) + '</button>';
+        }).join('') + '</div></div>';
+    }
+    h += '<div class="buy-row"><button type="button" class="btn btn-red btn-block" data-qa-add>أضف للسلة</button>' +
+      '<p class="add-hint" data-qa-hint>اختار اللون والمقاس الأول.</p></div></div>';
+    qaEl.innerHTML = h;
+    qaEl.hidden = false;
+    document.body.classList.add('qa-open');
+    if (window.M2K) M2K.translate(qaEl);
+
+    var box = qaEl.querySelector('.qa');
+    var hint = qaEl.querySelector('[data-qa-hint]');
+    var colourBox = qaEl.querySelector('[data-option="colour"]');
+    var sizeBox = qaEl.querySelector('[data-option="size"]');
+    var cv = qaEl.querySelector('[data-qa-cv]');
+    var sv = qaEl.querySelector('[data-qa-sv]');
+    var thumb = qaEl.querySelector('.qa-img img');
+
+    qaEl.onclick = function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-qa-close]')) { closeQuickAdd(); return; }
+      var sw = t.closest('.swatch');
+      if (sw && qaEl.contains(sw)) {
+        chosenColour = sw.getAttribute('data-colour');
+        Array.prototype.forEach.call(qaEl.querySelectorAll('.swatch'), function (x) { x.classList.toggle('is-active', x === sw); });
+        if (cv) { cv.textContent = chosenColour; if (window.M2K) M2K.translate(cv); }
+        if (thumb) thumb.src = photoOf(chosenColour);
+        if (colourBox) colourBox.classList.remove('is-invalid');
+        if (hint) hint.classList.remove('is-visible');
+        return;
+      }
+      var sz = t.closest('.size');
+      if (sz && qaEl.contains(sz)) {
+        chosenSize = sz.getAttribute('data-size');
+        Array.prototype.forEach.call(qaEl.querySelectorAll('.size'), function (x) { x.classList.toggle('is-active', x === sz); });
+        if (sv) sv.textContent = chosenSize;
+        if (sizeBox) sizeBox.classList.remove('is-invalid');
+        if (hint) hint.classList.remove('is-visible');
+        return;
+      }
+      if (t.closest('[data-qa-add]')) {
+        var missing = false;
+        if (cols.length && !chosenColour) { if (colourBox) colourBox.classList.add('is-invalid'); missing = true; }
+        if (sizes.length && !chosenSize) { if (sizeBox) sizeBox.classList.add('is-invalid'); missing = true; }
+        if (missing) { if (hint) hint.classList.add('is-visible'); return; }
+        addItem(p.id, chosenColour || '', chosenSize || '');
+        qaOpener = null;
+        closeQuickAdd();
+        toast('اتضاف للسلة');
+        step = STEP.CART;
+        openCart();
+      }
+    };
+    qaKey = function (e) {
+      if (e.key === 'Escape') { closeQuickAdd(); return; }
+      if (e.key === 'Tab' && box) {
+        var f = box.querySelectorAll('button:not([disabled])');
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', qaKey);
+    if (box && box.focus) box.focus();
+  }
+
   function bindCard(card, p) {
     /* الضغط في أي حتة في كارت الجريد بيفتح صفحة المنتج، إلا لو الضغط على زرار */
     if (card.classList && card.classList.contains('gcard') && p && p.id) {
@@ -1183,6 +1321,25 @@
       });
     }
     if (card.querySelector && card.querySelector('.gdots')) initCardSlides(card);
+    if (card.classList && card.classList.contains('gcard')) {
+      var quick = card.querySelector('[data-quick]');
+      if (quick && p) quick.addEventListener('click', function (e) {
+        e.preventDefault();
+        var on = card.querySelector('.gsw.is-on');
+        openQuickAdd(p, on ? on.getAttribute('data-colour') : null, quick);
+      });
+    }
+    if (card.classList && card.classList.contains('gcard')) {
+      var plainSw = Array.prototype.slice.call(card.querySelectorAll('.gsw:not([data-i])'));
+      var line = card.querySelector('.gcard-colour');
+      plainSw.forEach(function (s) {
+        s.addEventListener('click', function (e) {
+          e.preventDefault();
+          plainSw.forEach(function (x) { x.classList.toggle('is-on', x === s); });
+          if (line) { line.textContent = s.getAttribute('data-colour'); if (window.M2K) M2K.translate(line); }
+        });
+      });
+    }
     var img = card.querySelector('.product-photo');
     var thumbs = Array.prototype.slice.call(card.querySelectorAll('.thumb'));
     var swatches = Array.prototype.slice.call(card.querySelectorAll('.swatch'));

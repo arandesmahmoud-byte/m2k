@@ -1641,6 +1641,7 @@
       document.title = M2K.title('home');
       renderHome();
       if (/^#\/track\b/.test(hash)) trackVisit('track', 'تتبع الطلب', 'other');
+      else if (/^#\/policies\b/.test(hash)) trackVisit('policies', 'السياسات', 'other');
       else trackVisit('home', 'الرئيسية', 'home');
       if (/^#(how|contact|categories)$/.test(hash)) {
         var target = document.getElementById(hash.slice(1));
@@ -2237,4 +2238,27 @@
       setTimeout(sendPageView, 0);
     });
   } catch (e) {}
+})();
+
+/* ---------------- صفحة السياسات: #/policies ---------------- */
+(function () {
+  'use strict';
+  var view = document.getElementById('view-policies');
+  if (!view) return;
+  function on() { return /^#\/policies\b/.test(location.hash || ''); }
+  function show() {
+    var home = document.getElementById('view-home');
+    var cat = document.getElementById('view-cat');
+    if (!on()) { view.hidden = true; return; }
+    if (home) home.hidden = true;
+    if (cat) { cat.hidden = true; cat.innerHTML = ''; }
+    view.hidden = false;
+    var en = document.documentElement.getAttribute('lang') === 'en';
+    document.title = en ? 'Policies | M2K' : 'السياسات | M2K';
+    if (window.M2K) window.M2K.translate(view);
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', show);
+  document.addEventListener('m2k:lang', function () { if (on()) show(); });
+  show();
 })();

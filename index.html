@@ -44,6 +44,8 @@
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){ dataLayer.push(arguments); }
+  /* لينك تتبع الطلب فيه رقم الطلب والموبايل: بنقفل GA على الصفحة دي قبل ما تحمّل أصلًا */
+  window['ga-disable-G-LV0FZ2R8QW'] = /^#\/track\b/.test(location.hash || '');
   gtag('js', new Date());
   /* إحنا بنبعت page_view بإيدينا مع كل تغيير صفحة، عشان الموقع صفحة واحدة */
   gtag('config', 'G-LV0FZ2R8QW', { send_page_view: false });
@@ -240,6 +242,6 @@
 </script>
 <script src="products.js?v=14"></script>
 <script src="i18n.js?v=12"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>

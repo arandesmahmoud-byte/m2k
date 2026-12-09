@@ -951,13 +951,13 @@ body.cart-open{overflow:hidden}
 .gcard-price{justify-content:flex-start;margin-top:2px}
 .gplus{position:absolute;z-index:3;inset-inline-end:10px;bottom:10px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.94);color:#0b0b0c;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:300;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .gplus:hover{background:var(--accent)}
-.gdots{justify-content:flex-start;inset-inline-start:8px;inset-inline-end:60px;left:auto;right:auto;bottom:14px;padding-inline-start:2px}
+.gdots{left:auto;right:auto;inset-inline-start:8px;inset-inline-end:auto;justify-content:flex-start;bottom:14px}
 .gdot::before{border-radius:2px}
 @media (max-width:600px){
   .gcard-body{padding:10px 10px 12px;gap:4px}
   .gcard-name{font-size:13.5px}
   .gplus{width:36px;height:36px;inset-inline-end:8px;bottom:8px;font-size:24px}
-  .gdots{bottom:10px;inset-inline-end:50px}
+  .gdots{bottom:10px}
 }
 
 /* طلب سريع */

@@ -102,6 +102,8 @@
     (Array.isArray(raw) ? raw : [raw]).forEach(function (entry) {
       String(entry == null ? '' : entry).split(/[,،\/|\n;]+/).forEach(function (chunk) {
         chunk = String(chunk).trim();
+        var tg = /^(.*?)\s*[:\uFF1A]\s*\d[\d+\-]*$/.exec(chunk);
+        if (tg) chunk = tg[1].trim();
         if (!chunk) return;
         var groups = [], cur = '';
         chunk.split(/\s+/).forEach(function (w) {
@@ -127,6 +129,40 @@
       });
     });
     return out;
+  }
+
+  /* ربط اللون بصوره: اكتب في خانة الألوان "بنفسجي:1-2، رمادي:3+4" (أرقام الصور من 1). من غير كده: لو عدد الصور = عدد الألوان كل لون ليه صورة بالترتيب. */
+  function parsePhotoIdx(txt, n) {
+    var r = [];
+    String(txt).split('+').forEach(function (part) {
+      var m = /^(\d+)(?:-(\d+))?$/.exec(part);
+      if (!m) return;
+      var from = +m[1], to = m[2] ? +m[2] : from;
+      for (var k = from; k <= to && k <= n; k++) if (k >= 1 && r.indexOf(k - 1) < 0) r.push(k - 1);
+    });
+    return r;
+  }
+  function colourPhotoMap(raw, n) {
+    var map = {}, any = false;
+    (Array.isArray(raw) ? raw : [raw]).forEach(function (entry) {
+      String(entry == null ? '' : entry).split(/[,\u060C\/|\n;]+/).forEach(function (chunk) {
+        var m = /^(.*?)\s*[:\uFF1A]\s*(\d[\d+\-]*)$/.exec(String(chunk).trim());
+        if (!m) return;
+        var name = tidyColour(m[1].trim());
+        var ix = parsePhotoIdx(m[2], n);
+        if (name && ix.length) { map[name] = ix; any = true; }
+      });
+    });
+    return any ? map : null;
+  }
+  /* لكل لون: أرقام صوره (من صفر) أو null */
+  function colourPhotoIdx(p, cols) {
+    var n = (p.photos || []).filter(Boolean).length;
+    var tagged = colourPhotoMap(p.colours, n);
+    return cols.map(function (c, i) {
+      if (tagged) return tagged[c] || null;
+      return (n === cols.length && n > 1) ? [i] : null;
+    });
   }
 
   /* كل لون لوحده: "اسود و وردي وبنفسجي فاتح" = ٣ ألوان، مش لون واحد */
@@ -1087,9 +1123,9 @@
     h += '<h3 class="gcard-name"><a class="gcard-link" href="' + href + '">' + esc(p.name) + '</a></h3>';
     if (cols.length) {
       h += '<p class="gcard-colour">' + esc(cols[0]) + '</p>';
-      var mapped = photos.length === cols.length && cols.length > 1;
+      var ixs = colourPhotoIdx(p, cols);
       h += '<div class="gsws" role="group" aria-label="اللون">' + cols.map(function (c, i) {
-        return '<button type="button" class="gsw' + (i === 0 ? ' is-on' : '') + '" data-colour="' + esc(c) + '"' + (mapped ? ' data-i="' + i + '"' : '') +
+        return '<button type="button" class="gsw' + (i === 0 ? ' is-on' : '') + '" data-colour="' + esc(c) + '"' + (ixs[i] ? ' data-ix="' + ixs[i].join(',') + '"' : '') +
           ' aria-label="' + esc(c) + '" title="' + esc(c) + '"><span class="gsw-dot" style="' + esc(swatchStyle(c)) + '"></span></button>';
       }).join('') + '</div>';
     }
@@ -1108,7 +1144,7 @@
     var imgs = Array.prototype.slice.call(card.querySelectorAll('.gslide'));
     var dots = Array.prototype.slice.call(card.querySelectorAll('.gdot'));
     if (imgs.length < 2) return;
-    var cur = 0, timer = null, visible = false, held = false, resumeT = null;
+    var cur = 0, timer = null, visible = false, held = false, resumeT = null, colourSel = null;
 
     function load(i) {
       var im = imgs[i];
@@ -1123,19 +1159,29 @@
       syncColour(i);
     }
     /* لو كل لون له صورة، اللون المعلّم بيتبع الصورة الظاهرة */
-    var sws = Array.prototype.slice.call(card.querySelectorAll('.gsw[data-i]'));
+    var sws = Array.prototype.slice.call(card.querySelectorAll('.gsw[data-ix]'));
     var colourLine = card.querySelector('.gcard-colour');
+    function ixOf(s) { return (s.getAttribute('data-ix') || '').split(',').map(function (x) { return parseInt(x, 10); }).filter(function (x) { return !isNaN(x); }); }
+    function nextIdx() {
+      if (colourSel && colourSel.length > 1) {
+        var k = colourSel.indexOf(cur);
+        return colourSel[(k + 1) % colourSel.length];
+      }
+      return cur + 1;
+    }
     function syncColour(i) {
       if (!sws.length) return;
-      sws.forEach(function (s) { s.classList.toggle('is-on', parseInt(s.getAttribute('data-i'), 10) === i); });
-      var on = sws.filter(function (s) { return parseInt(s.getAttribute('data-i'), 10) === i; })[0];
-      if (on && colourLine) { colourLine.textContent = on.getAttribute('data-colour'); if (window.M2K) M2K.translate(colourLine); }
+      var on = sws.filter(function (s) { return s.classList.contains('is-on') && ixOf(s).indexOf(i) >= 0; })[0] ||
+               sws.filter(function (s) { return ixOf(s).indexOf(i) >= 0; })[0];
+      if (!on) return;
+      sws.forEach(function (s) { s.classList.toggle('is-on', s === on); });
+      if (colourLine) { colourLine.textContent = on.getAttribute('data-colour'); if (window.M2K) M2K.translate(colourLine); }
     }
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
     function start() {
       stop();
       if (reduceMotion || held || !visible || document.hidden) return;
-      timer = setInterval(function () { go(cur + 1); }, SLIDE_MS);
+      timer = setInterval(function () { go(nextIdx()); }, SLIDE_MS);
     }
     function hold() { held = true; stop(); if (resumeT) { clearTimeout(resumeT); resumeT = null; } }
     function release(delay) {
@@ -1146,6 +1192,7 @@
     dots.forEach(function (d) {
       d.addEventListener('click', function (e) {
         e.preventDefault();
+        colourSel = null;
         go(parseInt(d.getAttribute('data-i'), 10) || 0);
         hold(); release(4000);
       });
@@ -1154,7 +1201,8 @@
     sws.forEach(function (s) {
       s.addEventListener('click', function (e) {
         e.preventDefault();
-        go(parseInt(s.getAttribute('data-i'), 10) || 0);
+        colourSel = ixOf(s);
+        go(colourSel[0] || 0);
         hold(); release(6000);
       });
     });
@@ -1177,6 +1225,7 @@
         if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           /* RTL: السحب لليسار = اللي بعده في الإنجليزي، والعكس في العربي */
           var rtl = document.documentElement.getAttribute('dir') === 'rtl';
+          colourSel = null;
           go(cur + ((dx < 0) === rtl ? -1 : 1));
         }
       }
@@ -1224,7 +1273,8 @@
     var photos = (p.photos || []).filter(Boolean);
     var chosenColour = colour && cols.indexOf(colour) >= 0 ? colour : null;
     var chosenSize = null;
-    var photoOf = function (c) { var i = cols.indexOf(c); return photos.length === cols.length && i >= 0 ? photos[i] : (photos[0] || ''); };
+    var qIdx = colourPhotoIdx(p, cols);
+    var photoOf = function (c) { var i = cols.indexOf(c); return i >= 0 && qIdx[i] ? (photos[qIdx[i][0]] || photos[0] || '') : (photos[0] || ''); };
 
     var h = '<div class="qa-overlay" data-qa-close></div>' +
       '<div class="qa" role="dialog" aria-modal="true" aria-label="' + esc(p.name) + '" tabindex="-1">' +
@@ -1330,7 +1380,7 @@
       });
     }
     if (card.classList && card.classList.contains('gcard')) {
-      var plainSw = Array.prototype.slice.call(card.querySelectorAll('.gsw:not([data-i])'));
+      var plainSw = Array.prototype.slice.call(card.querySelectorAll('.gsw:not([data-ix])'));
       var line = card.querySelector('.gcard-colour');
       plainSw.forEach(function (s) {
         s.addEventListener('click', function (e) {
@@ -1407,7 +1457,11 @@
         if (colourBox) colourBox.classList.remove('is-invalid');
         if (hint) hint.classList.remove('is-visible');
         var src = s.getAttribute('data-photo');
-        if (src) setImg(src);
+        if (src) {
+          setImg(src);
+          var tm = thumbs.filter(function (t) { return t.getAttribute('data-photo') === src; })[0];
+          if (tm) mark(thumbs, tm);
+        }
       });
     });
 
@@ -1730,6 +1784,7 @@
     var out = p.inStock === false;
     var noPrice = typeof p.price !== 'number';
     var colours = colourList(p.colours);
+    var pIdx = colourPhotoIdx(p, colours);
     var sizes = sizeList(p.sizes);
     var wa = waAsk(p.name);
 
@@ -1757,7 +1812,7 @@
     if (colours.length) {
       h += '<div class="option pdp-opt" data-option="colour"><p class="option-label">اللون: <span class="option-value">اختار</span></p>' +
         '<div class="swatches pdp-swatches" role="group" aria-label="اللون">' + colours.map(function (c, i) {
-          var ph = photos.length === colours.length ? photos[i] : '';
+          var ph = pIdx[i] ? (photos[pIdx[i][0]] || '') : '';
           return '<button type="button" class="swatch pdp-swatch" data-colour="' + esc(c) + '"' + (ph ? ' data-photo="' + esc(ph) + '"' : '') +
             ' aria-label="' + esc(c) + '" title="' + esc(c) + '"><i class="pdp-dot" style="' + esc(swatchStyle(c)) + '"></i><span>' + esc(c) + '</span></button>';
         }).join('') + '</div></div>';

@@ -1067,13 +1067,109 @@
     h += '<div class="gcard-media">';
     if (hasDiscount) h += '<span class="badge">خصم <bdi dir="ltr">' + Math.round((1 - p.price / p.oldPrice) * 100) + '%</bdi></span>';
     if (out) h += '<span class="badge badge-out">خلص</span>';
-    h += main ? '<img class="product-photo" src="' + esc(main) + '" alt="' + esc(p.name) + '">' : photoPlaceholderHtml('الصورة مش متاحة');
+    h += '<div class="gslides" data-slides="' + photos.length + '">';
+    h += main ? '<img class="product-photo gslide is-on" src="' + esc(main) + '" alt="' + esc(p.name) + '">' : photoPlaceholderHtml('الصورة مش متاحة');
+    if (photos.length > 1) {
+      h += photos.slice(1).map(function (src) {
+        return '<img class="gslide" data-src="' + esc(src) + '" alt="" loading="lazy" decoding="async">';
+      }).join('');
+    }
+    h += '</div>';
+    if (photos.length > 1) {
+      h += '<div class="gdots" role="group" aria-label="صور المنتج">' + photos.map(function (src, i) {
+        return '<button type="button" class="gdot' + (i === 0 ? ' is-on' : '') + '" data-i="' + i + '" aria-label="صورة ' + (i + 1) + '"></button>';
+      }).join('') + '</div>';
+    }
     h += '</div><div class="gcard-body">';
     h += '<h3 class="gcard-name"><a class="gcard-link" href="#/p/' + esc(p.id) + '">' + esc(p.name) + '</a></h3>';
     h += '<p class="gcard-price">' + (noPrice ? '<span class="now">السعر قريب</span>'
       : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
     h += '</div></article>';
     return h;
+  }
+
+  /* صور الكارت: بتتبدل لوحدها كل ثانيتين مع fade، ونقط وسحب بالإيد. بتقف مع اللمس أو الماوس، ومش بتتحرك لو الجهاز مطفي الحركة */
+  var SLIDE_MS = 2000;
+  var reduceMotion = false;
+  try { reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+
+  function initCardSlides(card) {
+    var imgs = Array.prototype.slice.call(card.querySelectorAll('.gslide'));
+    var dots = Array.prototype.slice.call(card.querySelectorAll('.gdot'));
+    if (imgs.length < 2) return;
+    var cur = 0, timer = null, visible = false, held = false, resumeT = null;
+
+    function load(i) {
+      var im = imgs[i];
+      if (im && !im.getAttribute('src') && im.getAttribute('data-src')) im.setAttribute('src', im.getAttribute('data-src'));
+    }
+    function go(i) {
+      i = (i + imgs.length) % imgs.length;
+      load(i); load((i + 1) % imgs.length);
+      imgs.forEach(function (im, k) { im.classList.toggle('is-on', k === i); });
+      dots.forEach(function (d, k) { d.classList.toggle('is-on', k === i); });
+      cur = i;
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function start() {
+      stop();
+      if (reduceMotion || held || !visible || document.hidden) return;
+      timer = setInterval(function () { go(cur + 1); }, SLIDE_MS);
+    }
+    function hold() { held = true; stop(); if (resumeT) { clearTimeout(resumeT); resumeT = null; } }
+    function release(delay) {
+      if (resumeT) clearTimeout(resumeT);
+      resumeT = setTimeout(function () { held = false; start(); }, delay || 0);
+    }
+
+    dots.forEach(function (d) {
+      d.addEventListener('click', function (e) {
+        e.preventDefault();
+        go(parseInt(d.getAttribute('data-i'), 10) || 0);
+        hold(); release(4000);
+      });
+    });
+
+    card.addEventListener('mouseenter', hold);
+    card.addEventListener('mouseleave', function () { release(0); });
+    card.addEventListener('focusin', hold);
+    card.addEventListener('focusout', function () { release(0); });
+
+    var sx = null, sy = null;
+    card.addEventListener('touchstart', function (e) {
+      var t = e.touches && e.touches[0];
+      if (!t) return;
+      sx = t.clientX; sy = t.clientY;
+      hold();
+    }, { passive: true });
+    card.addEventListener('touchend', function (e) {
+      var t = e.changedTouches && e.changedTouches[0];
+      if (t && sx !== null) {
+        var dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          /* RTL: السحب لليسار = اللي بعده في الإنجليزي، والعكس في العربي */
+          var rtl = document.documentElement.getAttribute('dir') === 'rtl';
+          go(cur + ((dx < 0) === rtl ? -1 : 1));
+        }
+      }
+      sx = sy = null;
+      release(4000);
+    }, { passive: true });
+    card.addEventListener('touchcancel', function () { sx = sy = null; release(4000); }, { passive: true });
+
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
+
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          visible = en.isIntersecting;
+          if (visible) { load(1); start(); } else stop();
+        });
+      }, { threshold: 0.35 });
+      io.observe(card);
+    } else {
+      visible = true; load(1); start();
+    }
   }
 
   function bindCard(card, p) {
@@ -1086,6 +1182,7 @@
         location.hash = '#/p/' + encodeURIComponent(p.id);
       });
     }
+    if (card.querySelector && card.querySelector('.gdots')) initCardSlides(card);
     var img = card.querySelector('.product-photo');
     var thumbs = Array.prototype.slice.call(card.querySelectorAll('.thumb'));
     var swatches = Array.prototype.slice.call(card.querySelectorAll('.swatch'));

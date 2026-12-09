@@ -1745,7 +1745,45 @@
       var p = PRODUCTS[card.getAttribute('data-card')];
       if (p) bindCard(card, p);
     });
+    revealCards(host.querySelectorAll('.cat-grid .gcard'));
     window.scrollTo(0, 0);
+  }
+
+  /* ظهور ناعم للكروت: opacity و transform بس. لو أي حاجة فشلت الكروت تفضل ظاهرة. */
+  var revealIO = null, revealTimer = 0;
+  function revealCards(nodes) {
+    try {
+      var cards = Array.prototype.slice.call(nodes || []);
+      if (revealIO) { revealIO.disconnect(); revealIO = null; }
+      clearTimeout(revealTimer);
+      if (!cards.length || !('IntersectionObserver' in window)) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var done = function (c) { c.classList.remove('rv', 'rv-in'); c.style.removeProperty('--rvd'); };
+      var show = function (c, d) {
+        if (!c.classList.contains('rv') || c.classList.contains('rv-in')) return;
+        c.style.setProperty('--rvd', d + 'ms');
+        c.classList.add('rv-in');
+        setTimeout(function () { done(c); }, 400 + d + 120);
+      };
+      cards.forEach(function (c) { c.classList.add('rv'); });
+      revealIO = new IntersectionObserver(function (entries) {
+        var vis = entries.filter(function (e) { return e.isIntersecting; });
+        vis.sort(function (x, y) {
+          var a = x.boundingClientRect, b = y.boundingClientRect;
+          return (Math.round(a.top / 8) - Math.round(b.top / 8)) || (b.left - a.left);
+        });
+        vis.forEach(function (e, i) {
+          show(e.target, Math.min(i, 5) * 60);
+          revealIO.unobserve(e.target);
+        });
+      }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
+      cards.forEach(function (c) { revealIO.observe(c); });
+      revealTimer = setTimeout(function () {
+        cards.forEach(function (c) { if (c.classList.contains('rv')) { c.classList.add('rv-in'); c.style.setProperty('--rvd', '0ms'); done(c); } });
+      }, 2500);
+    } catch (e) {
+      Array.prototype.slice.call(nodes || []).forEach(function (c) { c.classList.remove('rv', 'rv-in'); });
+    }
   }
 
   /* ---------- صفحة المنتج ---------- */

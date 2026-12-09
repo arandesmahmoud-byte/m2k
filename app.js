@@ -2148,48 +2148,93 @@
 })();
 
 /* ---------------- Google Analytics: صفحة جديدة مع كل تغيير راوت ----------------
-   الموقع صفحة واحدة (هاش راوتر)، فـ GA لوحده هيحسب أول صفحة بس. الجزء ده
-   بيبعت page_view كل ما الراوت يتغير، ومرة واحدة بس عند التحميل (مش مرتين).
-   لو سكريبت جوجل اتحجب، gtag بتفضل موجودة وبتخزن في الطابور: مفيش أي تأثير على الموقع. */
+   خصوصية أولًا: راوت تتبع الطلب بيبقى فيه رقم الطلب والموبايل (#/track?o=..&p=..).
+   عشان كده:
+   1) مفيش page_view خالص على راوت التتبع.
+   2) GA بتتقفل بالكامل (ga-disable) طول ما احنا على الراوت ده، فمفيش أي حدث تلقائي يتبعت.
+   3) أي حاجة بتتبعت لجوجل بتتشال منها كل الباراميترز ما عدا utm_* — من اللينك ومن الـ referrer.
+   ولو سكريبت جوجل اتحجب أو اتأخر، gtag بتفضل موجودة وبتخزن في الطابور: مفيش أي تأثير على الموقع. */
 (function () {
   'use strict';
   try {
     if (typeof window.gtag !== 'function') return;
+    var GA_ID = 'G-LV0FZ2R8QW';
+    var DISABLE = 'ga-disable-' + GA_ID;
+    var KEEP = /^utm_(source|medium|campaign|term|content|id)$/i;
     var lastPath = null;
     var timer = null;
 
-    function routePath() {
-      var hash = location.hash || '';
-      var path = location.pathname || '/';
-      if (!hash || hash === '#' || hash === '#/') return path;
-      return path + hash;
+    function isTrack() { return /^#\/track\b/.test(location.hash || ''); }
+
+    function cleanQuery(search) {
+      var keep = [];
+      String(search || '').replace(/^\?/, '').split('&').forEach(function (part) {
+        if (!part) return;
+        var key = part.split('=')[0];
+        try { key = decodeURIComponent(key); } catch (e) {}
+        if (KEEP.test(key)) keep.push(part);
+      });
+      return keep.length ? '?' + keep.join('&') : '';
     }
-    function routeTitle() {
+    function cleanHash(hash) {
+      var h = String(hash || '');
+      var i = h.indexOf('?');
+      return i >= 0 ? h.slice(0, i) : h;   /* الراوت بس، من غير أي باراميتر */
+    }
+    function cleanPath() {
+      var path = location.pathname || '/';
+      var h = cleanHash(location.hash);
+      var q = cleanQuery(location.search);
+      if (!h || h === '#' || h === '#/') return path + q;
+      return path + q + h;
+    }
+    function cleanTitle() {
       var t = String(document.title || '').trim();
       t = t.replace(/\s*\|\s*M2K\s*$/i, '');
       return t || 'M2K';
     }
+    function cleanReferrer() {
+      var r = String(document.referrer || '');
+      if (!r) return '';
+      try {
+        var u = new URL(r);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+        return u.origin + u.pathname + cleanQuery(u.search);
+      } catch (e) { return ''; }
+    }
+    function setGA(on) {
+      try { window[DISABLE] = !on; } catch (e) {}
+    }
     function sendPageView() {
-      var p = routePath();
+      if (isTrack()) { lastPath = null; setGA(false); return; }
+      setGA(true);
+      var p = cleanPath();
       if (p === lastPath) return;      /* نفس الصفحة (تغيير لغة مثلًا) مش بيتحسب */
       lastPath = p;
-      window.gtag('event', 'page_view', {
-        page_location: location.href,  /* بالكويري كامل عشان UTM يتقري صح */
+      var params = {
+        page_location: location.origin + p,
         page_path: p,
-        page_title: routeTitle()
-      });
+        page_title: cleanTitle()
+      };
+      var ref = cleanReferrer();
+      if (ref) params.page_referrer = ref;
+      window.gtag('event', 'page_view', params);
     }
     function firstView() {
       if (timer) { clearTimeout(timer); timer = null; }
       sendPageView();
     }
 
+    setGA(!isTrack());
     /* أول تحميل: بنستنى الكتالوج يوصل عشان عنوان الصفحة يطلع صح، وبحد أقصى ثانيتين */
     if (window.M2K_CATALOG && window.M2K_CATALOG.length) setTimeout(firstView, 0);
     else {
       document.addEventListener('m2k:products', firstView);
       timer = setTimeout(firstView, 2000);
     }
-    window.addEventListener('hashchange', function () { setTimeout(sendPageView, 0); });
+    window.addEventListener('hashchange', function () {
+      setGA(!isTrack());
+      setTimeout(sendPageView, 0);
+    });
   } catch (e) {}
 })();

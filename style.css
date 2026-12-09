@@ -937,3 +937,45 @@ body.cart-open{overflow:hidden}
 .gdot:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px;border-radius:50%}
 @media (max-width:600px){.gslides{aspect-ratio:1/1}}
 @media (prefers-reduced-motion:reduce){.gslides .gslide{transition:none}}
+
+/* كارت القسم بالستايل الجديد: صورة + نقط + زرار +، واسم، سطر اللون، ألوان، سعر */
+.gcard-body{text-align:start;align-items:stretch;gap:6px;padding:14px 14px 16px}
+.gcard-name{font-size:14.5px;font-weight:900;line-height:1.4}
+.gcard-colour{margin:0;font-size:12px;font-weight:600;color:var(--card-fg-3);min-height:1.2em}
+.gsws{display:flex;flex-wrap:wrap;gap:0;margin:0 -4px;position:relative;z-index:3}
+.gsw{position:relative;width:36px;height:36px;border:0;padding:0;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.gsw-dot{display:block;width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.gsw::after{content:"";position:absolute;inset:3px;border-radius:9px;border:2px solid transparent;transition:border-color .15s}
+.gsw.is-on::after{border-color:var(--card-fg)}
+.gsw:focus-visible{outline:2px solid var(--accent-text);outline-offset:-2px;border-radius:9px}
+.gcard-price{justify-content:flex-start;margin-top:2px}
+.gplus{position:absolute;z-index:3;inset-inline-end:10px;bottom:10px;width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.94);color:#0b0b0c;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:300;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.gplus:hover{background:var(--accent)}
+.gdots{justify-content:flex-start;inset-inline-start:8px;inset-inline-end:60px;left:auto;right:auto;bottom:14px;padding-inline-start:2px}
+.gdot::before{border-radius:2px}
+@media (max-width:600px){
+  .gcard-body{padding:10px 10px 12px;gap:4px}
+  .gcard-name{font-size:13.5px}
+  .gplus{width:36px;height:36px;inset-inline-end:8px;bottom:8px;font-size:24px}
+  .gdots{bottom:10px;inset-inline-end:50px}
+}
+
+/* طلب سريع */
+.qa-root[hidden]{display:none}
+.qa-root{position:fixed;inset:0;z-index:110;display:flex;align-items:flex-end;justify-content:center}
+.qa-overlay{position:absolute;inset:0;background:rgba(8,8,10,.6)}
+.qa{position:relative;width:min(460px,100%);max-height:88vh;overflow:auto;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));outline:none;animation:qa-up .22s ease}
+.qa-x{position:absolute;top:8px;inset-inline-end:8px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--fg);font-size:28px;line-height:1;cursor:pointer}
+.qa-head{display:flex;align-items:center;gap:12px;padding-inline-end:36px}
+.qa-img{width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--panel-2);flex:none}
+.qa-img img{width:100%;height:100%;object-fit:cover;display:block}
+.qa-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.qa-name{font-size:15px;font-weight:900;line-height:1.4;unicode-bidi:plaintext}
+.qa-price{font-size:15px;font-weight:900;color:var(--accent-text)}
+.qa .option{margin-top:16px}
+.qa .size{min-width:44px;min-height:40px}
+.qa .buy-row{margin-top:18px}
+body.qa-open{overflow:hidden}
+@keyframes qa-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+@media (min-width:700px){.qa-root{align-items:center}.qa{border-radius:18px}}
+@media (prefers-reduced-motion:reduce){.qa{animation:none}}

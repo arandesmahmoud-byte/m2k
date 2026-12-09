@@ -916,3 +916,11 @@ body.cart-open{overflow:hidden}
 .policy-head{margin:0 0 10px;font-size:14px;font-weight:900;letter-spacing:.14em;text-transform:uppercase}
 .policy-text{margin:0;color:var(--fg-3);font-size:15.5px;line-height:1.9}
 @media (max-width:600px){.policy{padding:18px 0}.policy-text{font-size:15px}}
+
+/* كارت القسم: صورة واسم وسعر بس. الكارت كله لينك واحد لصفحة المنتج */
+.gcard{position:relative}
+.gcard-link::after{content:"";position:absolute;inset:0;z-index:2}
+.gcard-link:focus-visible{outline:none}
+.gcard:has(.gcard-link:focus-visible){outline:2px solid var(--accent-text);outline-offset:2px}
+.gcard{cursor:pointer}
+.gcard-body{padding-bottom:14px}

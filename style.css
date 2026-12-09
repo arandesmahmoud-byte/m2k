@@ -324,6 +324,9 @@ section[id]{scroll-margin-top:88px}
   transition:border-color .18s;
 }
 .gcard:hover{border-color:var(--line-2)}
+.gcard.rv{opacity:0;transform:translate3d(0,16px,0)}
+.gcard.rv.rv-in{opacity:1;transform:none;transition:opacity .4s ease var(--rvd,0ms),transform .4s cubic-bezier(.2,.7,.2,1) var(--rvd,0ms),border-color .18s}
+@media (prefers-reduced-motion: reduce){.gcard.rv{opacity:1;transform:none}}
 .gcard-media{position:relative;background:var(--media-bg-2)}
 .gcard-media .product-photo{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
 .gcard-media .photo-ph{aspect-ratio:4/5;font-size:11px;padding:8px}

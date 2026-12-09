@@ -1068,32 +1068,10 @@
     if (hasDiscount) h += '<span class="badge">خصم <bdi dir="ltr">' + Math.round((1 - p.price / p.oldPrice) * 100) + '%</bdi></span>';
     if (out) h += '<span class="badge badge-out">خلص</span>';
     h += main ? '<img class="product-photo" src="' + esc(main) + '" alt="' + esc(p.name) + '">' : photoPlaceholderHtml('الصورة مش متاحة');
-    if (photos.length > 1) {
-      h += '<div class="thumbs" role="group" aria-label="صور الموديل">' + photos.map(function (src, i) {
-        return '<button type="button" class="thumb' + (i === 0 ? ' is-active' : '') + '" data-photo="' + esc(src) + '" aria-label="صورة ' + (i + 1) + '"><img src="' + esc(src) + '" alt=""></button>';
-      }).join('') + '</div>';
-    }
     h += '</div><div class="gcard-body">';
-    var cardColours = colourList(p.colours);
     h += '<h3 class="gcard-name"><a class="gcard-link" href="#/p/' + esc(p.id) + '">' + esc(p.name) + '</a></h3>';
-    if (cardColours.length) h += '<span class="gcard-pill">' + esc(cardColours[0]) + '</span>';
     h += '<p class="gcard-price">' + (noPrice ? '<span class="now">السعر قريب</span>'
       : '<span class="now">' + money(p.price) + '</span>' + (hasDiscount ? '<s class="was">' + money(p.oldPrice) + '</s>' : '')) + '</p>';
-    if (cardColours.length) {
-      h += '<div class="option g-opt" data-option="colour"><p class="option-label">اللون: <span class="option-value">اختار</span></p>' +
-        '<div class="swatches" role="group" aria-label="اللون">' + cardColours.map(function (c, i) {
-          var ph = photos.length === cardColours.length ? photos[i] : '';
-          return '<button type="button" class="swatch" data-colour="' + esc(c) + '"' + (ph ? ' data-photo="' + esc(ph) + '"' : '') +
-            ' aria-label="' + esc(c) + '" title="' + esc(c) + '" style="' + esc(swatchStyle(c)) + '"></button>';
-        }).join('') + '</div></div>';
-    }
-    var gSizes = sizeList(p.sizes);
-    if (gSizes.length) {
-      h += '<div class="option g-opt" data-option="size"><p class="option-label">المقاس: <span class="option-value size-value">اختار</span></p>' +
-        '<div class="sizes" data-sizes-for="' + esc(p.id) + '" role="group" aria-label="المقاس"></div></div>';
-    }
-    h += '<div class="buy-row"><button class="btn btn-red btn-block btn-sm" type="button" data-add="' + esc(p.id) + '"' + (out || noPrice ? ' disabled' : '') + '>' +
-      (out ? 'خلص دلوقتي' : 'أضف للسلة') + '</button><p class="add-hint" data-hint="' + esc(p.id) + '">اختار اللون والمقاس الأول.</p></div>';
     h += '</div></article>';
     return h;
   }

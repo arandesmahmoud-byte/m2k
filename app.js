@@ -1686,16 +1686,41 @@
     });
   });
 
-  /* منيو الهيدر بتتبني من نفس الأقسام */
+  /* منيو الهيدر بتتبني من نفس الأقسام.
+     أول NAV_PRIMARY أقسام بيظهروا في الشريط، والباقي كله جوه منيو «كل الأقسام».
+     عشان أي قسم جديد تضيفه من اللوحة ينزل في المنيو لوحده من غير كود. */
+  var NAV_PRIMARY = 3;
+  var navBucket = null;
+  function navPrimaryCount() {
+    var w = window.innerWidth || document.documentElement.clientWidth || 1200;
+    if (w >= 1240) return NAV_PRIMARY;
+    if (w >= 1060) return 2;
+    if (w >= 900) return 1;
+    return 0;
+  }
   function renderNav() {
     var host = document.getElementById('main-nav');
     if (!host) return;
     var cats = catList().filter(function (c) { return c.visible !== false; });
     if (!cats.length) return;
-    host.innerHTML = cats.slice(0, 6).map(function (c) {
-      return '<a href="#/c/' + esc(c.id) + '">' + esc(catLabel(c)) + '</a>';
-    }).join('') + '<a href="#/track">تتبع طلبك</a>';
+    window.M2K_NAV_CATS = cats;   /* منيو «كل الأقسام» بيقرا من هنا */
+    var en = isEn();
+    var n = Math.min(navPrimaryCount(), cats.length);
+    navBucket = navPrimaryCount();
+    var h = '<button class="nav-more" id="cat-menu-btn" type="button" aria-expanded="false" aria-controls="catmenu" data-noi18n>' +
+      '<span>' + (en ? 'All categories' : 'كل الأقسام') + '</span>' +
+      '<span class="nm-chev" aria-hidden="true"></span></button>';
+    h += cats.slice(0, n).map(function (c) {
+      var label = (en && window.M2K && M2K.catEn) ? M2K.catEn(c.id, c.name) : catLabel(c);
+      return '<a href="#/c/' + esc(c.id) + '">' + esc(label) + '</a>';
+    }).join('');
+    h += '<a href="#/track">' + (en ? 'Track your order' : 'تتبع طلبك') + '</a>';
+    host.innerHTML = h;
   }
+  window.addEventListener('resize', function () {
+    if (navPrimaryCount() === navBucket) return;
+    renderNav();
+  });
 
   function renderHome() {
     renderNav();
@@ -2660,5 +2685,103 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && isOpen()) { close(); btn.focus(); } });
   window.addEventListener('hashchange', close);
   window.addEventListener('resize', function () { if (window.innerWidth > 760 && isOpen()) close(); });
+  document.addEventListener('m2k:products', function () { if (isOpen()) build(); });
+})();
+
+/* ---------------- منيو الأقسام على الديسكتوب ---------------- */
+/* زرار «كل الأقسام» في الشريط بيفتح بانل فيه كل الأقسام.
+   الشريط نفسه بيفضل فيه أول كام قسم بس (renderNav فوق). */
+(function () {
+  'use strict';
+  var nav = document.getElementById('main-nav');
+  var inner = document.querySelector('.site-header .header-inner');
+  if (!nav || !inner) return;
+  var panel = document.createElement('div');
+  panel.className = 'catmenu';
+  panel.id = 'catmenu';
+  panel.setAttribute('data-noi18n', '');
+  panel.setAttribute('aria-hidden', 'true');
+  inner.appendChild(panel);
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function lang() { return (window.M2K && window.M2K.lang) || 'ar'; }
+  function btn() { return document.getElementById('cat-menu-btn'); }
+  function isOpen() { return panel.classList.contains('is-open'); }
+
+  /* الأقسام من نفس القايمة اللي الشريط اتبنى منها، وبعدين من داتا الشيت */
+  function cats() {
+    var list = Array.isArray(window.M2K_NAV_CATS) ? window.M2K_NAV_CATS : [];
+    if (!list.length) list = Array.isArray(window.M2K_CATEGORIES) ? window.M2K_CATEGORIES : [];
+    return list.filter(function (c) { return c && c.id && c.name && c.visible !== false; });
+  }
+
+  function build() {
+    var en = lang() === 'en';
+    var list = cats();
+    var h = '<p class="cm-head">' + (en ? 'Categories' : 'الأقسام') + '</p>';
+    h += '<nav class="cm-list" aria-label="' + (en ? 'All categories' : 'كل الأقسام') + '">';
+    if (list.length) {
+      list.forEach(function (c) {
+        var nm = (en && window.M2K && window.M2K.catEn) ? window.M2K.catEn(c.id, c.name) : c.name;
+        h += '<a class="cm-link" href="#/c/' + esc(c.id) + '"><span>' + esc(nm) + '</span>' +
+          '<span class="cm-arw" aria-hidden="true">\u2039</span></a>';
+      });
+    } else {
+      h += '<a class="cm-link" href="#categories"><span>' + (en ? 'Browse the categories' : 'اتفرج على الأقسام') + '</span>' +
+        '<span class="cm-arw" aria-hidden="true">\u2039</span></a>';
+    }
+    h += '</nav>';
+    h += '<a class="cm-all" href="#categories"><span>' + (en ? 'See them all on the page' : 'شوفهم كلهم في الصفحة') + '</span>' +
+      '<span class="cm-arw" aria-hidden="true">\u2039</span></a>';
+    panel.innerHTML = h;
+  }
+
+  function open() {
+    build();
+    panel.classList.add('is-open');
+    panel.setAttribute('aria-hidden', 'false');
+    var b = btn();
+    if (b) { b.classList.add('is-open'); b.setAttribute('aria-expanded', 'true'); }
+  }
+  function close() {
+    panel.classList.remove('is-open');
+    panel.setAttribute('aria-hidden', 'true');
+    var b = btn();
+    if (b) { b.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); }
+  }
+
+  /* الزرار بيترسم من جديد مع كل صفحة، فالليسينر على الشريط نفسه */
+  nav.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('#cat-menu-btn') : null;
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (isOpen()) close(); else open();
+  });
+  panel.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('a')) close();
+  });
+  document.addEventListener('click', function (e) {
+    if (!isOpen()) return;
+    if (panel.contains(e.target)) return;
+    var b = btn();
+    if (b && b.contains(e.target)) return;
+    close();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !isOpen()) return;
+    close();
+    var b = btn();
+    if (b) b.focus();
+  });
+  window.addEventListener('hashchange', close);
+  window.addEventListener('resize', function () {
+    if (window.innerWidth <= 760 && isOpen()) close();
+  });
+  document.addEventListener('m2k:lang', function () { if (isOpen()) build(); });
   document.addEventListener('m2k:products', function () { if (isOpen()) build(); });
 })();

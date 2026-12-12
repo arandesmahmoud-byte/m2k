@@ -150,7 +150,7 @@ section[id]{scroll-margin-top:88px}
   background:var(--header-bg);color:var(--header-fg);
   border-bottom:1px solid var(--header-line);
 }
-.header-inner{display:flex;align-items:center;gap:30px;min-height:70px}
+.header-inner{position:relative;display:flex;align-items:center;gap:30px;min-height:70px}
 .logo{
   font-size:26px;font-weight:900;font-style:italic;letter-spacing:-.035em;line-height:1;
   color:#fff;flex:none;
@@ -1020,3 +1020,43 @@ body.qa-open{overflow:hidden}
   .mm-row b.mm-arw{color:var(--header-muted);font-size:20px}
 }
 @media (prefers-reduced-motion: reduce){ .mmenu,.mmenu.is-open{transition:none} }
+
+/* ---------- منيو الأقسام (ديسكتوب) ---------- */
+.nav-more{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 0;white-space:nowrap;
+  background:none;border:0;font:inherit;color:inherit;cursor:pointer;
+}
+.nav-more:hover,.nav-more.is-open{color:var(--accent)}
+.nav-more:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.nav-more .nm-chev{width:0;height:0;margin-top:2px;border-inline:4.5px solid transparent;border-top:5px solid currentColor;transition:transform .18s}
+.nav-more.is-open .nm-chev{transform:rotate(180deg)}
+.catmenu{display:none}
+@media (min-width:761px){
+  .catmenu{
+    display:block;position:absolute;top:100%;inset-inline-start:0;z-index:61;
+    width:max-content;min-width:236px;max-width:min(300px,calc(100vw - 44px));
+    padding:8px;background:var(--panel);color:var(--fg);
+    border:1px solid var(--line);border-radius:var(--radius-sm);
+    box-shadow:0 20px 44px rgba(0,0,0,.28);
+    max-height:calc(100vh - 130px);overflow-y:auto;
+    opacity:0;transform:translate3d(0,-8px,0);visibility:hidden;pointer-events:none;
+    transition:opacity .16s ease,transform .16s ease,visibility 0s linear .16s;
+  }
+  .catmenu.is-open{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition:opacity .16s ease,transform .16s ease}
+  .cm-head{font-size:10.5px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-3);padding:8px 10px 6px}
+  .cm-list{display:flex;flex-direction:column}
+  .cm-link{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:9px 10px;border-radius:var(--radius-xs);
+    font-size:14px;font-weight:700;color:var(--fg);transition:background .15s,color .15s;
+  }
+  .cm-link:hover,.cm-link:focus-visible{background:var(--soft);color:var(--accent-text);outline:none}
+  .cm-arw{color:var(--fg-3);font-size:16px;line-height:1}
+  [dir="ltr"] .cm-arw{transform:scaleX(-1)}
+  .cm-all{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:6px;padding:10px;
+    border-top:1px solid var(--line);font-size:13px;font-weight:800;color:var(--accent-text);
+  }
+  .cm-all:hover,.cm-all:focus-visible{color:var(--fg);outline:none}
+}
+@media (prefers-reduced-motion: reduce){ .catmenu,.catmenu.is-open,.nav-more .nm-chev{transition:none} }

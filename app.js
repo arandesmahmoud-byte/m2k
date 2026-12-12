@@ -2622,7 +2622,6 @@
   var panel = document.createElement('div');
   panel.className = 'mmenu';
   panel.id = 'mmenu';
-  panel.setAttribute('data-noi18n', '');
   panel.setAttribute('aria-hidden', 'true');
   header.appendChild(panel);
   var FALLBACK = [
@@ -2656,6 +2655,8 @@
     h += '<a class="mm-row" href="#/track"><span>' + (en ? 'Track your order' : 'تتبع طلبك') + '</span><b class="mm-arw" aria-hidden="true">\u2039</b></a>';
     h += '</div>';
     panel.innerHTML = h;
+    /* نفس الحكاية: اسم القسم اللي مش في CAT_EN بيتترجم من القاموس */
+    if (en && window.M2K && window.M2K.translate) window.M2K.translate(panel);
   }
   function open() {
     build();
@@ -2699,7 +2700,6 @@
   var panel = document.createElement('div');
   panel.className = 'catmenu';
   panel.id = 'catmenu';
-  panel.setAttribute('data-noi18n', '');
   panel.setAttribute('aria-hidden', 'true');
   inner.appendChild(panel);
 
@@ -2738,6 +2738,8 @@
     h += '<a class="cm-all" href="#categories"><span>' + (en ? 'See them all on the page' : 'شوفهم كلهم في الصفحة') + '</span>' +
       '<span class="cm-arw" aria-hidden="true">\u2039</span></a>';
     panel.innerHTML = h;
+    /* لو الإنجليزي مفيهوش اسم القسم، القاموس اللي في i18n.js بيترجمه هنا */
+    if (lang() === 'en' && window.M2K && window.M2K.translate) window.M2K.translate(panel);
   }
 
   function open() {
